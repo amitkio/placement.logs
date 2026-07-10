@@ -1,0 +1,312 @@
+import { useState, useMemo, useEffect, useCallback } from "react"
+import { Toaster, toast } from "sonner"
+import { Briefcase, Loader2 } from "lucide-react"
+import { Card, CardHeader, CardTitle } from "@/components/ui/card"
+
+// Types
+import type { Opportunity, UserPlacementStatus } from "@/types/opportunity"
+
+// Hooks
+import { usePlacements } from "@/hooks/use-placements"
+import { useUserStatuses } from "@/hooks/use-user-statuses"
+import { useStudentProfile } from "@/hooks/use-student-profile"
+
+// Context
+import { useAuth } from "@/contexts/auth-context"
+
+// Modular Components
+import { DashboardHeader } from "@/components/dashboard-header"
+import { StatsOverview } from "@/components/stats-overview"
+import { StudentProfile, CompactProfileBar } from "@/components/student-profile"
+import { FiltersBar } from "@/components/filters-bar"
+import { TabNavigation } from "@/components/tab-navigation"
+import { OpportunityCard } from "@/components/opportunity-card"
+
+function checkEligibility(
+  eligibility: Opportunity["eligibility"],
+  studentCgpa: number,
+  studentBranch: string,
+  studentBacklogs: number
+) {
+  const cgpaOk = studentCgpa >= eligibility.cgpa
+  const backlogOk = studentBacklogs <= eligibility.backlogs
+
+  const branchUpper = studentBranch.trim().toUpperCase()
+  const cleanBranches = eligibility.branches.map(b => b.trim().toUpperCase())
+  const branchOk =
+    cleanBranches.includes("ALL") ||
+    cleanBranches.includes("ALL BRANCHES") ||
+    cleanBranches.some(b => b.includes("ALL")) ||
+    cleanBranches.includes(branchUpper)
+
+  return cgpaOk && backlogOk && branchOk
+}
+
+export function App() {
+  const { user } = useAuth()
+  const { placements: rawPlacements, loading, error } = usePlacements()
+  const { statuses: userStatuses, setStatus } = useUserStatuses()
+  const { profile, updateProfile } = useStudentProfile()
+
+  const studentCgpa = profile.cgpa
+  const studentBranch = profile.branch
+  const studentBacklogs = profile.backlogs
+
+  // Merge placements with user statuses
+  const opportunities: Opportunity[] = useMemo(() => {
+    return rawPlacements.map(op => ({
+      ...op,
+      status: userStatuses[op.id] ?? ("Pending" as const)
+    } as Opportunity))
+  }, [rawPlacements, userStatuses])
+
+  // UI State
+  const [searchQuery, setSearchQuery] = useState("")
+  const [typeFilter, setTypeFilter] = useState<string>("ALL")
+  const [eligibilityFilter, setEligibilityFilter] = useState(false)
+  const [sortBy, setSortBy] = useState<string>("deadline")
+  const [isCompact, setIsCompact] = useState(true)
+  const [showMobileFilters, setShowMobileFilters] = useState(false)
+  const [activeTab, setActiveTab] = useState<"ALL" | "ACTIVE" | "IN_PROCESS" | "OFFERS" | "MISSED" | "REJECTED">("ACTIVE")
+
+  // Current time for deadline calculations (updates every 30s)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000)
+    return () => clearInterval(id)
+  }, [])
+
+  // Keyboard shortcut notification
+  useEffect(() => {
+    toast.info("Tip: Press 'D' on your keyboard to toggle dark mode.", {
+      duration: 5500,
+      position: "bottom-right"
+    })
+  }, [])
+
+  // Profile Save handler
+  const handleSaveProfile = useCallback((cgpa: number, branch: string, backlogs: number) => {
+    updateProfile(cgpa, branch, backlogs)
+    toast.success("Academic profile updated successfully!")
+  }, [updateProfile])
+
+  // Change opportunity status
+  const handleStatusChange = useCallback((id: string, newStatus: UserPlacementStatus | "Pending") => {
+    if (newStatus === "Pending") {
+      setStatus(id, null)
+    } else {
+      setStatus(id, newStatus)
+    }
+    toast.success(`Application status updated to ${newStatus}`)
+  }, [setStatus])
+
+  // Filter & Sort dynamic logic
+  const filteredAndSortedOpportunities = useMemo(() => {
+    return opportunities
+      .filter(op => {
+        const matchSearch =
+          op.company.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          op.role.toLowerCase().includes(searchQuery.toLowerCase())
+        const matchType = typeFilter === "ALL" || op.type === typeFilter
+        const matchEligibility = !eligibilityFilter || checkEligibility(op.eligibility, studentCgpa, studentBranch, studentBacklogs)
+
+        let matchTab = true
+        const isExpired = new Date(op.deadline).getTime() <= now
+        if (activeTab === "ACTIVE") {
+          matchTab = !isExpired && op.status === "Pending"
+        } else if (activeTab === "IN_PROCESS") {
+          matchTab = op.status === "Applied" || op.status === "Interviewing"
+        } else if (activeTab === "OFFERS") {
+          matchTab = op.status === "Offer"
+        } else if (activeTab === "MISSED") {
+          matchTab = op.status === "Missed" || (isExpired && op.status === "Pending")
+        } else if (activeTab === "REJECTED") {
+          matchTab = op.status === "Rejected"
+        }
+
+        return matchSearch && matchType && matchEligibility && matchTab
+      })
+      .sort((a, b) => {
+        if (sortBy === "deadline") {
+          const isExpiredA = new Date(a.deadline).getTime() < now
+          const isExpiredB = new Date(b.deadline).getTime() < now
+          if (isExpiredA && !isExpiredB) return 1
+          if (!isExpiredA && isExpiredB) return -1
+          return new Date(a.deadline).getTime() - new Date(b.deadline).getTime()
+        }
+        if (sortBy === "ctc") {
+          const getComp = (op: Opportunity) => {
+            const primary = op.type === "Internship" ? op.stipend : op.ctc
+            return primary?.max ?? 0
+          }
+          return getComp(b) - getComp(a)
+        }
+        if (sortBy === "posted") {
+          return new Date(b.postedDate).getTime() - new Date(a.postedDate).getTime()
+        }
+        return 0
+      })
+  }, [opportunities, searchQuery, typeFilter, eligibilityFilter, sortBy, studentCgpa, studentBranch, studentBacklogs, activeTab, now])
+
+  // Count Statistics
+  const stats = useMemo(() => {
+    const forYou = opportunities.filter(op =>
+      new Date(op.deadline).getTime() > now &&
+      op.status === "Pending" &&
+      checkEligibility(op.eligibility, studentCgpa, studentBranch, studentBacklogs)
+    )
+
+    const pipelineApplied = opportunities.filter(op => op.status === "Applied")
+    const pipelineInterviewing = opportunities.filter(op => op.status === "Interviewing")
+    const pipelineOffers = opportunities.filter(op => op.status === "Offer")
+
+    const expiringSoon = opportunities.filter(op => {
+      const msLeft = new Date(op.deadline).getTime() - now
+      return msLeft > 0 && msLeft < 2 * 24 * 60 * 60 * 1000 && op.status === "Pending"
+    })
+
+    const newThisWeek = opportunities.filter(op => {
+      const msSincePosted = now - new Date(op.postedDate).getTime()
+      return msSincePosted < 7 * 24 * 60 * 60 * 1000
+    })
+
+    return {
+      forYou: forYou.length,
+      pipelineApplied: pipelineApplied.length,
+      pipelineInterviewing: pipelineInterviewing.length,
+      pipelineOffers: pipelineOffers.length,
+      expiringSoon: expiringSoon.length,
+      newThisWeek: newThisWeek.length
+    }
+  }, [opportunities, studentCgpa, studentBranch, studentBacklogs, now])
+
+  // Count Tab Items
+  const tabCounts = useMemo(() => {
+    const all = opportunities.length
+    const active = opportunities.filter(op => new Date(op.deadline).getTime() > now && op.status === "Pending").length
+    const inProcess = opportunities.filter(op => op.status === "Applied" || op.status === "Interviewing").length
+    const offers = opportunities.filter(op => op.status === "Offer").length
+    const missed = opportunities.filter(op => op.status === "Missed" || (new Date(op.deadline).getTime() <= now && op.status === "Pending")).length
+    const rejected = opportunities.filter(op => op.status === "Rejected").length
+
+    return { all, active, inProcess, offers, missed, rejected }
+  }, [opportunities, now])
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="size-6 animate-spin text-muted-foreground" />
+          <span className="font-mono text-xs text-muted-foreground">Loading placements…</span>
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="flex min-h-screen items-center justify-center px-4">
+        <Card className="w-full max-w-sm text-center">
+          <CardHeader>
+            <CardTitle className="font-heading text-destructive">Connection Error</CardTitle>
+            <CardTitle className="text-sm text-muted-foreground font-normal">{error}</CardTitle>
+          </CardHeader>
+        </Card>
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-4 py-8 md:px-8 font-sans">
+      <Toaster position="bottom-right" richColors />
+
+      <DashboardHeader />
+
+      <div className="flex-1">
+        <StatsOverview
+        forYou={stats.forYou}
+        pipelineApplied={stats.pipelineApplied}
+        pipelineInterviewing={stats.pipelineInterviewing}
+        pipelineOffers={stats.pipelineOffers}
+        expiringSoon={stats.expiringSoon}
+        newThisWeek={stats.newThisWeek}
+      />
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-8">
+
+        <div className="hidden md:flex flex-col gap-6 md:col-span-1">
+          <StudentProfile
+            studentName={user?.displayName || user?.email || "Student"}
+            studentCgpa={studentCgpa}
+            studentBranch={studentBranch}
+            studentBacklogs={studentBacklogs}
+            onProfileSave={handleSaveProfile}
+          />
+        </div>
+
+        <div className="flex flex-col gap-4 md:col-span-2 md:gap-6">
+          <CompactProfileBar
+            studentCgpa={studentCgpa}
+            studentBranch={studentBranch}
+            studentBacklogs={studentBacklogs}
+            onProfileSave={handleSaveProfile}
+          />
+
+          <FiltersBar
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            typeFilter={typeFilter}
+            setTypeFilter={setTypeFilter}
+            eligibilityFilter={eligibilityFilter}
+            setEligibilityFilter={setEligibilityFilter}
+            sortBy={sortBy}
+            setSortBy={setSortBy}
+            isCompact={isCompact}
+            setIsCompact={setIsCompact}
+            showMobileFilters={showMobileFilters}
+            setShowMobileFilters={setShowMobileFilters}
+            isFilterActive={typeFilter !== "ALL" || eligibilityFilter}
+          />
+
+          <TabNavigation
+            activeTab={activeTab}
+            setActiveTab={setActiveTab}
+            tabCounts={tabCounts}
+          />
+
+          <div className="flex flex-col gap-3">
+            {filteredAndSortedOpportunities.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 text-center">
+                <Briefcase className="size-8 text-muted-foreground/50 mb-3" aria-hidden="true" />
+                <p className="text-sm font-semibold text-foreground">No opportunities matching search filters</p>
+                <p className="text-xs text-muted-foreground mt-1">Try resetting the status/eligibility criteria.</p>
+              </div>
+            ) : (
+              filteredAndSortedOpportunities.map(op => (
+                <OpportunityCard
+                  key={op.id}
+                  op={op}
+                  studentCgpa={studentCgpa}
+                  studentBranch={studentBranch}
+                  studentBacklogs={studentBacklogs}
+                  onStatusChange={handleStatusChange}
+                  isCompact={isCompact}
+                />
+              ))
+            )}
+          </div>
+        </div>
+
+      </div>
+      </div>
+
+      <footer className="mt-auto border-t border-border/40 pt-6 pb-4 text-center">
+        <p className="font-mono text-[10px] text-muted-foreground mt-2">
+          Created by Amit Krishna
+        </p>
+      </footer>
+    </div>
+  )
+}
+
+export default App
