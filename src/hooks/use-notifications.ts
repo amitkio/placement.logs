@@ -1,0 +1,61 @@
+import { useState, useEffect, useCallback } from "react"
+import { toast } from "sonner"
+import { useAuth } from "@/contexts/auth-context"
+import { useNotificationPreferences } from "@/hooks/use-notification-preferences"
+import {
+  getFcmToken,
+  onForegroundMessage,
+  requestNotificationPermission,
+} from "@/lib/firebase-messaging"
+import { addStoredNotification } from "@/lib/notifications"
+import type { StoredNotification } from "@/types/notification"
+
+export function useNotifications() {
+  const { user } = useAuth()
+  const { preferences } = useNotificationPreferences()
+  const [permission, setPermission] = useState<"granted" | "denied" | "default">(
+    Notification.permission
+  )
+  const [fcmToken, setFcmToken] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!user?.email) return
+
+    const unsub = onForegroundMessage((payload) => {
+      const data = payload.data || {}
+      const notifType: StoredNotification["type"] = data.type === "update_placement"
+        ? "update_placement"
+        : data.type === "deadline_reminder"
+          ? "deadline_reminder"
+          : "new_placement"
+
+      const notif = addStoredNotification({
+        title: payload.title || "placement.logs",
+        body: payload.body || "",
+        type: notifType,
+        placementId: data.placementId,
+        company: data.company,
+        role: data.role,
+      })
+
+      toast(notif.title, {
+        description: notif.body,
+        duration: 5000,
+      })
+    })
+
+    return unsub
+  }, [user])
+
+  const requestPermission = useCallback(async () => {
+    const result = await requestNotificationPermission()
+    setPermission(result)
+
+    if (result === "granted" && user?.email) {
+      const token = await getFcmToken(user.email)
+      setFcmToken(token)
+    }
+  }, [user])
+
+  return { permission, fcmToken, preferences, requestPermission }
+}

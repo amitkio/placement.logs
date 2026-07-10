@@ -151,8 +151,8 @@ export function OpportunityCard({
             </div>
             
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className="font-heading font-semibold text-xs text-foreground truncate sm:text-sm">{op.company}</span>
-              <span className="font-mono text-[9px] text-muted-foreground truncate sm:text-[10px]">{op.role}</span>
+              <span className="font-heading font-semibold text-xs text-foreground truncate shrink-0 max-w-[55%] sm:max-w-none sm:text-sm">{op.company}</span>
+              <span className="font-mono text-[9px] text-muted-foreground min-w-0 flex-1 truncate sm:text-[10px]">{op.role}</span>
               <Badge 
                 variant={op.type === "FTE" ? "default" : "outline"} 
                 className={cn(
@@ -256,13 +256,52 @@ export function OpportunityCard({
 
             <ChevronDown className="size-3 text-muted-foreground/60 shrink-0" aria-hidden="true" />
           </div>
+
+          {showDetailed && (
+            <div 
+              className="flex sm:hidden items-center gap-3 shrink-0"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <Select
+                value={op.status}
+                onValueChange={(val) => {
+                  if (val) onStatusChange(op.id, val as Opportunity["status"])
+                }}
+              >
+                <SelectTrigger size="sm" className="h-6 text-[10px] font-mono py-0">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Pending">Pending</SelectItem>
+                  <SelectItem value="Applied">Applied</SelectItem>
+                  <SelectItem value="Interviewing">Interviewing</SelectItem>
+                  <SelectItem value="Offer">Offer</SelectItem>
+                  <SelectItem value="Missed">Missed</SelectItem>
+                  <SelectItem value="Rejected">Rejected</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {op.form_urls.length > 0 && (
+                <a
+                  href={op.form_urls[0].url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground transition-colors"
+                  aria-label={op.form_urls[0].label}
+                  title={op.form_urls[0].label}
+                >
+                  <ExternalLink className="size-3" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          )}
         </div>
 
         <div
           className={cn(
             "transition-all duration-300 ease-in-out overflow-hidden flex flex-col gap-3 text-xs leading-normal",
             showDetailed 
-              ? "max-h-[500px] opacity-100 mt-3 pt-3 border-t border-border/30" 
+              ? "max-h-[800px] opacity-100 mt-3 pt-3 border-t border-border/30" 
               : "max-h-0 opacity-0 mt-0 pt-0 border-t-0 pointer-events-none"
           )}
         >

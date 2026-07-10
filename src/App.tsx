@@ -11,6 +11,7 @@ import { usePlacements } from "@/hooks/use-placements"
 import { useUserStatuses } from "@/hooks/use-user-statuses"
 import { useStudentProfile } from "@/hooks/use-student-profile"
 
+
 // Context
 import { useAuth } from "@/contexts/auth-context"
 
@@ -300,8 +301,8 @@ export function App() {
       </div>
       </div>
 
-      <footer className="mt-auto border-t border-border/40 pt-6 pb-4 text-center">
-        <p className="font-mono text-[10px] text-muted-foreground mt-2">
+      <footer className="mt-auto border-t border-border/40 pt-3 pb-2 text-center sm:pt-6 sm:pb-4">
+        <p className="font-mono text-[9px] text-muted-foreground sm:text-[10px]">
           Created by Amit Krishna
         </p>
       </footer>

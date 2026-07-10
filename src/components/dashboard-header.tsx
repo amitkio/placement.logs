@@ -1,6 +1,7 @@
 import { LogOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/contexts/auth-context"
+import { NotificationCenter } from "@/components/notification-center"
 
 export function DashboardHeader() {
   const { user, signOut } = useAuth()
@@ -23,6 +24,8 @@ export function DashboardHeader() {
             {user.displayName || user.email}
           </span>
         )}
+
+        <NotificationCenter />
 
         <Button
           variant="ghost"
