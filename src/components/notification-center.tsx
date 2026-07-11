@@ -109,6 +109,11 @@ export function NotificationCenter() {
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           </>
+        ) : permission === "default" ? (
+          <>
+            <Bell className="size-3.5 sm:size-4" />
+            <span className="absolute top-0 right-0 size-2 rounded-full bg-blue-500 ring-1 ring-background" />
+          </>
         ) : (
           <Bell className="size-3.5 sm:size-4" />
         )}

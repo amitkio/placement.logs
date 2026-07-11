@@ -53,7 +53,6 @@ export function App() {
   useEffect(() => {
     function showUpdateToast(reg: ServiceWorkerRegistration) {
       toast("A new version is available", {
-        description: "Reload to get the latest changes",
         action: {
           label: "Reload",
           onClick: () => {

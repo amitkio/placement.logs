@@ -19,7 +19,7 @@ export default defineConfig({
       manifest: {
         id: "/",
         name: "placement.logs",
-        short_name: "PL",
+        short_name: "place.logs",
         description: "Placement opportunity tracker",
         theme_color: "#0a0a0a",
         background_color: "#0a0a0a",
