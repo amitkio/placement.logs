@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useCallback } from "react"
 import { Toaster, toast } from "sonner"
-import { Briefcase, Loader2 } from "lucide-react"
+import { Briefcase } from "lucide-react"
 import { Card, CardHeader, CardTitle } from "@/components/ui/card"
 
 // Types
@@ -16,6 +16,7 @@ import { useStudentProfile } from "@/hooks/use-student-profile"
 import { useAuth } from "@/contexts/auth-context"
 
 // Modular Components
+import { PwaLoader } from "@/components/pwa-loader"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { StatsOverview } from "@/components/stats-overview"
 import { StudentProfile, CompactProfileBar } from "@/components/student-profile"
@@ -44,8 +45,8 @@ function checkEligibility(
 }
 
 export function App() {
-  const { user } = useAuth()
-  const { placements: rawPlacements, loading, error } = usePlacements()
+  const { user, loading: authLoading } = useAuth()
+  const { placements: rawPlacements, loading: dataLoading, error } = usePlacements()
   const { statuses: userStatuses, setStatus } = useUserStatuses()
   const { profile, updateProfile } = useStudentProfile()
 
@@ -231,15 +232,8 @@ export function App() {
     return { all, pending, inProcess, applied, offers, missed, rejected, ignored }
   }, [opportunities, now])
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="size-6 animate-spin text-muted-foreground" />
-          <span className="font-mono text-xs text-muted-foreground">Loading placements…</span>
-        </div>
-      </div>
-    )
+  if (authLoading || dataLoading) {
+    return <PwaLoader />
   }
 
   if (error) {
@@ -339,8 +333,8 @@ export function App() {
       </div>
       </div>
 
-      <footer className="mt-auto border-t border-border/40 pt-3 pb-2 text-center sm:pt-6 sm:pb-4">
-        <p className="font-mono text-[9px] text-muted-foreground sm:text-[10px]">
+      <footer className="mt-auto border-t border-border/40 dark:border-white/5 bg-background py-1.5 text-center">
+        <p className="font-mono text-[10px] text-muted-foreground dark:text-white/70 sm:text-xs">
           Created by Amit Krishna · v{import.meta.env.VITE_VERSION}
         </p>
       </footer>

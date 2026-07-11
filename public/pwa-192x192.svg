@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192" fill="none">
   <rect x="8" y="8" width="176" height="176" rx="48" fill="#0a0a0a"/>
-  <g stroke="#fafafa" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M64 32v24"/>
-    <path d="M128 32v24"/>
-    <rect x="40" y="48" width="112" height="104" rx="16"/>
-    <path d="M40 80h112"/>
-    <path d="M64 104h.1"/>
-    <path d="M96 104h.1"/>
-    <path d="M128 104h.1"/>
-    <path d="M64 128h.1"/>
-    <path d="M96 128h.1"/>
-    <path d="M128 128h.1"/>
+  <g stroke="#fafafa" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M72 48v18"/>
+    <path d="M120 48v18"/>
+    <rect x="54" y="60" width="84" height="78" rx="12"/>
+    <path d="M54 84h84"/>
+    <path d="M72 102h.1"/>
+    <path d="M96 102h.1"/>
+    <path d="M120 102h.1"/>
+    <path d="M72 120h.1"/>
+    <path d="M96 120h.1"/>
+    <path d="M120 120h.1"/>
   </g>
 </svg>
