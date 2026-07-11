@@ -57,29 +57,52 @@ export function App() {
         action: {
           label: "Reload",
           onClick: () => {
-            navigator.serviceWorker.addEventListener("controllerchange", () => {
-              window.location.reload()
-            }, { once: true })
             reg.waiting?.postMessage({ type: "SKIP_WAITING" })
+            window.location.reload()
           },
         },
         duration: Infinity,
       })
     }
 
-    navigator.serviceWorker.ready.then((reg) => {
-      if (reg.waiting) showUpdateToast(reg)
-      reg.onupdatefound = () => {
-        reg.installing?.addEventListener("statechange", () => {
-          if (
-            reg.installing?.state === "installed" &&
-            navigator.serviceWorker.controller
-          ) {
+    function onStateChange(reg: ServiceWorkerRegistration) {
+      return (e: Event) => {
+        const worker = (e as Event & { target: ServiceWorker }).target
+        if (worker.state === "installed" && navigator.serviceWorker.controller) {
+          showUpdateToast(reg)
+        }
+      }
+    }
+
+    function setupUpdateListener(reg: ServiceWorkerRegistration) {
+      if (reg.waiting) {
+        showUpdateToast(reg)
+        return
+      }
+
+      const installing = reg.installing
+      if (installing) {
+        const handler = onStateChange(reg)
+        installing.addEventListener("statechange", handler)
+        if (installing.state === "installed" && navigator.serviceWorker.controller) {
+          showUpdateToast(reg)
+        }
+        return
+      }
+
+      reg.addEventListener("updatefound", () => {
+        const newInstalling = reg.installing
+        if (newInstalling) {
+          const handler = onStateChange(reg)
+          newInstalling.addEventListener("statechange", handler)
+          if (newInstalling.state === "installed" && navigator.serviceWorker.controller) {
             showUpdateToast(reg)
           }
-        })
-      }
-    })
+        }
+      })
+    }
+
+    navigator.serviceWorker.ready.then(setupUpdateListener)
   }, [])
 
   const studentCgpa = profile.cgpa
@@ -333,8 +356,8 @@ export function App() {
       </div>
       </div>
 
-      <footer className="mt-auto border-t border-border/40 dark:border-white/5 bg-background py-1.5 text-center">
-        <p className="font-mono text-[10px] text-muted-foreground dark:text-white/70 sm:text-xs">
+      <footer className="mt-auto border-t border-border/40 pt-3 pb-2 text-center sm:pt-6 sm:pb-4">
+        <p className="font-mono text-[9px] text-muted-foreground sm:text-[10px]">
           Created by Amit Krishna · v{import.meta.env.VITE_VERSION}
         </p>
       </footer>

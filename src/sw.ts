@@ -1,6 +1,6 @@
 import { precacheAndRoute } from "workbox-precaching"
 import { registerRoute } from "workbox-routing"
-import { StaleWhileRevalidate, CacheFirst } from "workbox-strategies"
+import { NetworkFirst, CacheFirst } from "workbox-strategies"
 import { initializeApp } from "firebase/app"
 import { getMessaging, onBackgroundMessage } from "firebase/messaging/sw"
 
@@ -10,7 +10,7 @@ precacheAndRoute(self.__WB_MANIFEST)
 
 registerRoute(
   ({ request }) => request.mode === "navigate",
-  new StaleWhileRevalidate()
+  new NetworkFirst()
 )
 
 registerRoute(
