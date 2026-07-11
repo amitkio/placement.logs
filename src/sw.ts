@@ -180,10 +180,10 @@ async function shouldShowDeadlineReminder(
   return { show: false }
 }
 
-async function getStatus(placementId: string): Promise<string | null> {
+async function getStatus(placementId: string): Promise<string> {
   const statuses = await getFromStore<Record<string, string>>("statuses", "current")
-  if (!statuses) return null
-  return statuses[placementId] ?? null
+  if (!statuses) return "Pending"
+  return statuses[placementId] ?? "Pending"
 }
 
 async function isReminderAlreadySent(
@@ -331,7 +331,7 @@ if (firebaseConfig.apiKey && firebaseConfig.messagingSenderId) {
       if (!show) return
 
       const status = await getStatus(placementId)
-      if (status !== null) return
+      if (status !== "Pending") return
 
       const reminderId = `${placementId}_${hoursBeforeMatch}`
       const alreadySent = await isReminderAlreadySent(reminderId)

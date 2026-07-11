@@ -27,7 +27,7 @@ export interface FirestorePlacement {
   updates: Array<{ timestamp: string; note: string }>
 }
 
-export type UserPlacementStatus = "Applied" | "OA" | "Interview" | "HR" | "Offer" | "Rejected" | "Missed" | "Ignored"
+export type UserPlacementStatus = "Pending" | "Applied" | "OA" | "Interview" | "HR" | "Offer" | "Rejected" | "Missed" | "Ignored"
 
 export interface UserStatuses {
   statuses: Record<string, UserPlacementStatus>

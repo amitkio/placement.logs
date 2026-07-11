@@ -99,3 +99,30 @@ export async function syncIdbNotifications(): Promise<StoredNotification[]> {
     return existing
   }
 }
+
+export async function clearStoredNotifications(): Promise<void> {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch { /* noop */ }
+
+  try {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("placement-sw", 1)
+      req.onupgradeneeded = () => {
+        const d = req.result
+        if (!d.objectStoreNames.contains("notifications")) {
+          d.createObjectStore("notifications", { keyPath: "id" })
+        }
+      }
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction("notifications", "readwrite")
+      tx.objectStore("notifications").clear()
+      tx.oncomplete = () => { db.close(); resolve() }
+      tx.onerror = () => { db.close(); resolve() }
+    })
+  } catch { /* noop */ }
+}

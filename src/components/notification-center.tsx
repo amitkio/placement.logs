@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react"
-import { Bell, BellDot, Clock, Briefcase, RefreshCw, CheckCheck, Settings, BellPlus } from "lucide-react"
+import { Bell, BellDot, Clock, Briefcase, RefreshCw, CheckCheck, Settings, BellPlus, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
@@ -15,6 +15,7 @@ import {
   getStoredNotifications,
   markAllRead,
   syncIdbNotifications,
+  clearStoredNotifications,
 } from "@/lib/notifications"
 import type { StoredNotification } from "@/types/notification"
 
@@ -91,6 +92,11 @@ export function NotificationCenter() {
     setNotifications(getStoredNotifications())
   }
 
+  function handleClearAll() {
+    if (!window.confirm("Clear all notification history? This cannot be undone.")) return
+    clearStoredNotifications().then(() => setNotifications([]))
+  }
+
   const recent = notifications.slice(0, 20)
 
   return (
@@ -135,6 +141,17 @@ export function NotificationCenter() {
                 >
                   <CheckCheck className="size-3" />
                   Mark all read
+                </Button>
+              )}
+              {notifications.length > 0 && (
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={handleClearAll}
+                  title="Clear all notifications"
+                  className="text-muted-foreground hover:text-destructive"
+                >
+                  <Trash2 className="size-3" />
                 </Button>
               )}
               <Dialog open={prefsOpen} onOpenChange={setPrefsOpen}>

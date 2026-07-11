@@ -53,19 +53,24 @@ export function App() {
   const { profile, updateProfile } = useStudentProfile()
 
   useEffect(() => {
-    const reloaded = { current: false }
-    function onControllerChange() {
-      if (reloaded.current) return
-      reloaded.current = true
-      window.location.reload()
-    }
-    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange)
-
     function showUpdateToast(reg: ServiceWorkerRegistration) {
+      let listenerAttached = false
+      function armControllerChangeListener() {
+        if (listenerAttached) return
+        listenerAttached = true
+        const onChange = () => window.location.reload()
+        navigator.serviceWorker.addEventListener(
+          "controllerchange",
+          onChange,
+          { once: true }
+        )
+      }
+
       toast("A new version is available", {
         action: {
           label: "Reload",
           onClick: () => {
+            armControllerChangeListener()
             reg.waiting?.postMessage({ type: "SKIP_WAITING" })
           },
         },
@@ -111,10 +116,6 @@ export function App() {
     }
 
     navigator.serviceWorker.ready.then(setupUpdateListener)
-
-    return () => {
-      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange)
-    }
   }, [])
 
   const studentCgpa = profile.cgpa
@@ -134,7 +135,7 @@ export function App() {
   const [typeFilter, setTypeFilter] = useState<string>("ALL")
   const [eligibilityFilter, setEligibilityFilter] = useState(false)
   const [sortBy, setSortBy] = useState<string>("deadline")
-  const [isCompact, setIsCompact] = useState(true)
+  const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
   const [showMobileFilters, setShowMobileFilters] = useState(false)
   const [activeTab, setActiveTab] = useState<"ALL" | "PENDING" | "IN_PROCESS" | "APPLIED" | "OFFERS" | "MISSED" | "REJECTED" | "IGNORED">("PENDING")
 
@@ -160,12 +161,8 @@ export function App() {
   }, [updateProfile])
 
   // Change opportunity status
-  const handleStatusChange = useCallback((id: string, newStatus: UserPlacementStatus | "Pending") => {
-    if (newStatus === "Pending") {
-      setStatus(id, null)
-    } else {
-      setStatus(id, newStatus)
-    }
+  const handleStatusChange = useCallback((id: string, newStatus: UserPlacementStatus) => {
+    setStatus(id, newStatus)
     toast.success(`Application status updated to ${newStatus}`)
   }, [setStatus])
 
@@ -220,6 +217,41 @@ export function App() {
         return 0
       })
   }, [opportunities, searchQuery, typeFilter, eligibilityFilter, sortBy, studentCgpa, studentBranch, studentBacklogs, activeTab, now])
+
+  // Expand all / Collapse all
+  const handleExpandAll = useCallback(() => {
+    setExpandedIds(prev => {
+      const next = { ...prev }
+      filteredAndSortedOpportunities.forEach(op => { next[op.id] = true })
+      return next
+    })
+  }, [filteredAndSortedOpportunities])
+
+  const handleCollapseAll = useCallback(() => {
+    setExpandedIds(prev => {
+      const next = { ...prev }
+      filteredAndSortedOpportunities.forEach(op => { next[op.id] = false })
+      return next
+    })
+  }, [filteredAndSortedOpportunities])
+
+  const handleToggleExpanded = useCallback((id: string) => {
+    setExpandedIds(prev => ({ ...prev, [id]: !prev[id] }))
+  }, [])
+
+  const expandAll = useMemo(() =>
+    filteredAndSortedOpportunities.length > 0 &&
+    filteredAndSortedOpportunities.every(op => expandedIds[op.id]),
+    [filteredAndSortedOpportunities, expandedIds]
+  )
+
+  const handleToggleExpandAll = useCallback(() => {
+    if (expandAll) {
+      handleCollapseAll()
+    } else {
+      handleExpandAll()
+    }
+  }, [expandAll, handleExpandAll, handleCollapseAll])
 
   // Count Statistics
   const stats = useMemo(() => {
@@ -332,8 +364,8 @@ export function App() {
             setEligibilityFilter={setEligibilityFilter}
             sortBy={sortBy}
             setSortBy={setSortBy}
-            isCompact={isCompact}
-            setIsCompact={setIsCompact}
+            expandAll={expandAll}
+            onToggleExpandAll={handleToggleExpandAll}
             showMobileFilters={showMobileFilters}
             setShowMobileFilters={setShowMobileFilters}
             isFilterActive={typeFilter !== "ALL" || eligibilityFilter}
@@ -361,7 +393,8 @@ export function App() {
                   studentBranch={studentBranch}
                   studentBacklogs={studentBacklogs}
                   onStatusChange={handleStatusChange}
-                  isCompact={isCompact}
+                  isExpanded={!!expandedIds[op.id]}
+                  onToggleExpanded={() => handleToggleExpanded(op.id)}
                 />
               ))
             )}

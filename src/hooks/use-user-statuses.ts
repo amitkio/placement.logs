@@ -54,12 +54,10 @@ export function useUserStatuses() {
   }, [user])
 
   const setStatus = useCallback(
-    async (placementId: string, status: UserPlacementStatus | null) => {
+    async (placementId: string, status: UserPlacementStatus) => {
       if (!user?.email) return
 
-      const newStatuses = status === null
-        ? (() => { const s = { ...statuses }; delete s[placementId]; return s })()
-        : { ...statuses, [placementId]: status }
+      const newStatuses = { ...statuses, [placementId]: status }
 
       setStatuses(newStatuses)
       postStatusesToSw(newStatuses)

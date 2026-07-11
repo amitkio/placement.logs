@@ -23,11 +23,19 @@ export function useNotifications() {
 
     const unsub = onForegroundMessage((payload) => {
       const data = payload.data || {}
-      const notifType: StoredNotification["type"] = data.type === "update_placement"
-        ? "update_placement"
-        : data.type === "deadline_reminder"
-          ? "deadline_reminder"
-          : "new_placement"
+
+      if (data.type === "sync") return
+
+      const notifType: StoredNotification["type"] | null =
+        data.type === "update_placement"
+          ? "update_placement"
+          : data.type === "deadline_reminder"
+            ? "deadline_reminder"
+            : data.type === "new_placement"
+              ? "new_placement"
+              : null
+
+      if (!notifType) return
 
       const notif = addStoredNotification({
         title: data.title || "placement.logs",
