@@ -30,8 +30,8 @@ export function useNotifications() {
           : "new_placement"
 
       const notif = addStoredNotification({
-        title: payload.title || "placement.logs",
-        body: payload.body || "",
+        title: data.title || "placement.logs",
+        body: data.body || "",
         type: notifType,
         placementId: data.placementId,
         company: data.company,

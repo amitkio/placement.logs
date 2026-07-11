@@ -54,7 +54,7 @@ export async function syncIdbNotifications(): Promise<StoredNotification[]> {
 
   try {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
-      const req = indexedDB.open("placement-history", 1)
+      const req = indexedDB.open("placement-sw", 1)
       req.onupgradeneeded = () => {
         const db = req.result
         if (!db.objectStoreNames.contains("notifications")) {
