@@ -155,8 +155,8 @@ export function OpportunityCard({
             </div>
             
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className="font-heading font-semibold text-xs text-foreground truncate shrink-0 max-w-[55%] sm:max-w-none sm:text-sm">{op.company}</span>
-              <span className="font-mono text-[9px] text-muted-foreground min-w-0 flex-1 truncate sm:text-[10px]">{op.role}</span>
+              <span className={cn("font-heading font-semibold text-xs text-foreground truncate shrink-0 sm:max-w-none sm:text-sm", showDetailed ? "max-w-none" : "max-w-[55%]")}>{op.company}</span>
+              <span className={cn("font-mono text-[9px] text-muted-foreground min-w-0 flex-1 truncate sm:text-[10px]", showDetailed && "hidden sm:inline-flex")}>{op.role}</span>
               <Badge 
                 variant={op.type === "FTE" ? "default" : "outline"} 
                 className={cn(

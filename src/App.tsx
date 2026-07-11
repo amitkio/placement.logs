@@ -53,13 +53,20 @@ export function App() {
   const { profile, updateProfile } = useStudentProfile()
 
   useEffect(() => {
+    const reloaded = { current: false }
+    function onControllerChange() {
+      if (reloaded.current) return
+      reloaded.current = true
+      window.location.reload()
+    }
+    navigator.serviceWorker.addEventListener("controllerchange", onControllerChange)
+
     function showUpdateToast(reg: ServiceWorkerRegistration) {
       toast("A new version is available", {
         action: {
           label: "Reload",
           onClick: () => {
             reg.waiting?.postMessage({ type: "SKIP_WAITING" })
-            window.location.reload()
           },
         },
         duration: Infinity,
@@ -104,6 +111,10 @@ export function App() {
     }
 
     navigator.serviceWorker.ready.then(setupUpdateListener)
+
+    return () => {
+      navigator.serviceWorker.removeEventListener("controllerchange", onControllerChange)
+    }
   }, [])
 
   const studentCgpa = profile.cgpa
