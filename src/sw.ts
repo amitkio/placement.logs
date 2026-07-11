@@ -223,6 +223,7 @@ self.addEventListener("message", (event) => {
 
   if (data?.type === "SKIP_WAITING") {
     (self as unknown as { skipWaiting(): void }).skipWaiting()
+    ;(self as unknown as { clients: { claim(): Promise<void> } }).clients.claim()
     return
   }
 
