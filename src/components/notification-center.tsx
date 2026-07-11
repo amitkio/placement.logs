@@ -14,6 +14,7 @@ import { useNotifications } from "@/hooks/use-notifications"
 import {
   getStoredNotifications,
   markAllRead,
+  syncIdbNotifications,
 } from "@/lib/notifications"
 import type { StoredNotification } from "@/types/notification"
 
@@ -43,6 +44,10 @@ export function NotificationCenter() {
   )
   const unreadCount = notifications.filter((n) => !n.read).length
   const dropdownRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    syncIdbNotifications().then(setNotifications)
+  }, [])
 
   useEffect(() => {
     if (!open) return

@@ -27,12 +27,44 @@ const firebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID as string,
 }
 
+function persistNotification(data: Record<string, string>) {
+  try {
+    const dbReq = indexedDB.open("placement-history", 1)
+    dbReq.onupgradeneeded = () => {
+      const db = dbReq.result
+      if (!db.objectStoreNames.contains("notifications")) {
+        db.createObjectStore("notifications", { keyPath: "id" })
+      }
+    }
+    dbReq.onsuccess = () => {
+      const db = dbReq.result
+      const tx = db.transaction("notifications", "readwrite")
+      tx.objectStore("notifications").put({
+        id: crypto.randomUUID(),
+        title: data.title || "placement.logs",
+        body: data.body || "",
+        type: data.type || "new_placement",
+        placementId: data.placementId || "",
+        company: data.company || "",
+        role: data.role || "",
+        read: false,
+        timestamp: Date.now(),
+      })
+    }
+  } catch {}
+}
+
 if (firebaseConfig.apiKey && firebaseConfig.messagingSenderId) {
   const app = initializeApp(firebaseConfig, "sw")
   const messaging = getMessaging(app)
 
   onBackgroundMessage(messaging, (payload) => {
     const data = payload.data as Record<string, string> | undefined
+
+    if (data) {
+      persistNotification(data)
+    }
+
     const notificationTitle = data?.title || "placement.logs"
     const notificationOptions: NotificationOptions & { data?: unknown } = {
       body: data?.body,

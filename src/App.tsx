@@ -303,7 +303,7 @@ export function App() {
 
       <footer className="mt-auto border-t border-border/40 pt-3 pb-2 text-center sm:pt-6 sm:pb-4">
         <p className="font-mono text-[9px] text-muted-foreground sm:text-[10px]">
-          Created by Amit Krishna
+          Created by Amit Krishna · v{import.meta.env.VITE_VERSION}
         </p>
       </footer>
     </div>

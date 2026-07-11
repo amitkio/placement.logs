@@ -48,3 +48,54 @@ export function markNotificationRead(id: string) {
   )
   persistNotifications(all)
 }
+
+export async function syncIdbNotifications(): Promise<StoredNotification[]> {
+  const existing = getStoredNotifications()
+
+  try {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open("placement-history", 1)
+      req.onupgradeneeded = () => {
+        const db = req.result
+        if (!db.objectStoreNames.contains("notifications")) {
+          db.createObjectStore("notifications", { keyPath: "id" })
+        }
+      }
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => reject(req.error)
+    })
+
+    const idbEntries = await new Promise<StoredNotification[]>((resolve) => {
+      const tx = db.transaction("notifications", "readonly")
+      const store = tx.objectStore("notifications")
+      const req = store.getAll()
+      req.onsuccess = () => resolve(req.result)
+      req.onerror = () => resolve([])
+    })
+
+    db.close()
+
+    if (idbEntries.length === 0) return existing
+
+    const existingKeys = new Set(
+      existing.map((n) => `${n.type}:${n.placementId}:${Math.round(n.timestamp / 5000)}`)
+    )
+
+    let changed = false
+    for (const entry of idbEntries) {
+      const key = `${entry.type}:${entry.placementId}:${Math.round(entry.timestamp / 5000)}`
+      if (!existingKeys.has(key)) {
+        existing.unshift(entry)
+        changed = true
+      }
+    }
+
+    if (changed) {
+      persistNotifications(existing.slice(0, 100))
+    }
+
+    return getStoredNotifications()
+  } catch {
+    return existing
+  }
+}
