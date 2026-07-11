@@ -136,19 +136,16 @@ function getSwRegistration(): ServiceWorkerRegistration | null {
   }
 }
 
-function showNotification(title: string, options: NotificationOptions, data: Record<string, string>): void {
+async function showNotification(title: string, options: NotificationOptions, data: Record<string, string>): Promise<void> {
   const swReg = getSwRegistration()
   if (!swReg) return
 
-  swReg
-    .showNotification(title, {
-      ...options,
-      data,
-    })
-    .then(() => persistNotification(data))
-    .catch(() => {
-      /* noop - notification permission may be revoked */
-    })
+  try {
+    await swReg.showNotification(title, { ...options, data })
+    await persistNotification(data)
+  } catch {
+    /* noop - notification permission may be revoked */
+  }
 }
 
 async function shouldShowDeadlineReminder(
@@ -293,7 +290,7 @@ if (firebaseConfig.apiKey && firebaseConfig.messagingSenderId) {
     // ---- NEW PLACEMENT ----
     if (data.type === "new_placement") {
       if (!prefs.newPlacements) return
-      showNotification(
+      await showNotification(
         data.title || "New Placement",
         {
           body: data.body,
@@ -314,7 +311,7 @@ if (firebaseConfig.apiKey && firebaseConfig.messagingSenderId) {
         if (status === "Rejected" || status === "Ignored") return
       }
 
-      showNotification(
+      await showNotification(
         data.title || "Placement Update",
         {
           body: data.body,
@@ -347,7 +344,7 @@ if (firebaseConfig.apiKey && firebaseConfig.messagingSenderId) {
       const title = `${data.company || "Placement"} closes in ${hoursBeforeMatch}h`
       const body = `${data.role || "Role"} — ${deadline}`
 
-      showNotification(
+      await showNotification(
         title,
         {
           body,
