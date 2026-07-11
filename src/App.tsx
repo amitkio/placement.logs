@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useCallback } from "react"
 import { Toaster, toast } from "sonner"
 import { Briefcase, Loader2 } from "lucide-react"
 import { Card, CardHeader, CardTitle } from "@/components/ui/card"
+import { useRegisterSW } from "virtual:pwa-register/react"
 
 // Types
 import type { Opportunity, UserPlacementStatus } from "@/types/opportunity"
@@ -48,6 +49,23 @@ export function App() {
   const { placements: rawPlacements, loading, error } = usePlacements()
   const { statuses: userStatuses, setStatus } = useUserStatuses()
   const { profile, updateProfile } = useStudentProfile()
+
+  const { needRefresh, updateServiceWorker } = useRegisterSW({
+    immediate: true,
+  })
+
+  useEffect(() => {
+    if (needRefresh) {
+      toast("A new version is available", {
+        description: "Reload to get the latest changes",
+        action: {
+          label: "Reload",
+          onClick: () => updateServiceWorker(true),
+        },
+        duration: Infinity,
+      })
+    }
+  }, [needRefresh, updateServiceWorker])
 
   const studentCgpa = profile.cgpa
   const studentBranch = profile.branch
