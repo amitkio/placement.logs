@@ -2,16 +2,18 @@ import { cn } from "@/lib/utils"
 
 interface TabCounts {
   all: number
-  active: number
+  pending: number
+  applied: number
   inProcess: number
   offers: number
   missed: number
   rejected: number
+  ignored: number
 }
 
 interface TabNavigationProps {
-  activeTab: "ALL" | "ACTIVE" | "IN_PROCESS" | "OFFERS" | "MISSED" | "REJECTED"
-  setActiveTab: (tab: "ALL" | "ACTIVE" | "IN_PROCESS" | "OFFERS" | "MISSED" | "REJECTED") => void
+  activeTab: "ALL" | "PENDING" | "IN_PROCESS" | "APPLIED" | "OFFERS" | "MISSED" | "REJECTED" | "IGNORED"
+  setActiveTab: (tab: "ALL" | "PENDING" | "IN_PROCESS" | "APPLIED" | "OFFERS" | "MISSED" | "REJECTED" | "IGNORED") => void
   tabCounts: TabCounts
 }
 
@@ -26,32 +28,32 @@ export function TabNavigation({
         onClick={() => setActiveTab("ALL")}
         className={cn(
           "px-4 py-2 border-b-2 font-medium transition-colors focus-visible:outline-none shrink-0 cursor-pointer",
-          activeTab === "ALL" 
-            ? "border-primary text-foreground" 
+          activeTab === "ALL"
+            ? "border-primary text-foreground"
             : "border-transparent text-muted-foreground hover:text-foreground"
         )}
       >
         All <span className="ml-1 text-[10px] opacity-75">({tabCounts.all})</span>
       </button>
-      
+
       <button
-        onClick={() => setActiveTab("ACTIVE")}
+        onClick={() => setActiveTab("PENDING")}
         className={cn(
           "px-4 py-2 border-b-2 font-medium transition-colors focus-visible:outline-none shrink-0 cursor-pointer",
-          activeTab === "ACTIVE" 
-            ? "border-primary text-foreground" 
+          activeTab === "PENDING"
+            ? "border-primary text-foreground"
             : "border-transparent text-muted-foreground hover:text-foreground"
         )}
       >
-        Active <span className="ml-1 text-[10px] opacity-75">({tabCounts.active})</span>
+        Pending <span className="ml-1 text-[10px] opacity-75">({tabCounts.pending})</span>
       </button>
 
       <button
         onClick={() => setActiveTab("IN_PROCESS")}
         className={cn(
           "px-4 py-2 border-b-2 font-medium transition-colors focus-visible:outline-none shrink-0 cursor-pointer",
-          activeTab === "IN_PROCESS" 
-            ? "border-primary text-foreground" 
+          activeTab === "IN_PROCESS"
+            ? "border-primary text-foreground"
             : "border-transparent text-muted-foreground hover:text-foreground"
         )}
       >
@@ -59,11 +61,23 @@ export function TabNavigation({
       </button>
 
       <button
+        onClick={() => setActiveTab("APPLIED")}
+        className={cn(
+          "px-4 py-2 border-b-2 font-medium transition-colors focus-visible:outline-none shrink-0 cursor-pointer",
+          activeTab === "APPLIED"
+            ? "border-primary text-foreground"
+            : "border-transparent text-muted-foreground hover:text-foreground"
+        )}
+      >
+        Applied <span className="ml-1 text-[10px] opacity-75">({tabCounts.applied})</span>
+      </button>
+
+      <button
         onClick={() => setActiveTab("OFFERS")}
         className={cn(
           "px-4 py-2 border-b-2 font-medium transition-colors focus-visible:outline-none shrink-0 cursor-pointer",
-          activeTab === "OFFERS" 
-            ? "border-primary text-foreground" 
+          activeTab === "OFFERS"
+            ? "border-primary text-foreground"
             : "border-transparent text-muted-foreground hover:text-foreground"
         )}
       >
@@ -74,8 +88,8 @@ export function TabNavigation({
         onClick={() => setActiveTab("MISSED")}
         className={cn(
           "px-4 py-2 border-b-2 font-medium transition-colors focus-visible:outline-none shrink-0 cursor-pointer",
-          activeTab === "MISSED" 
-            ? "border-primary text-foreground" 
+          activeTab === "MISSED"
+            ? "border-primary text-foreground"
             : "border-transparent text-muted-foreground hover:text-foreground"
         )}
       >
@@ -86,12 +100,24 @@ export function TabNavigation({
         onClick={() => setActiveTab("REJECTED")}
         className={cn(
           "px-4 py-2 border-b-2 font-medium transition-colors focus-visible:outline-none shrink-0 cursor-pointer",
-          activeTab === "REJECTED" 
-            ? "border-primary text-foreground" 
+          activeTab === "REJECTED"
+            ? "border-primary text-foreground"
             : "border-transparent text-muted-foreground hover:text-foreground"
         )}
       >
         Rejected <span className="ml-1 text-[10px] opacity-75">({tabCounts.rejected})</span>
+      </button>
+
+      <button
+        onClick={() => setActiveTab("IGNORED")}
+        className={cn(
+          "px-4 py-2 border-b-2 font-medium transition-colors focus-visible:outline-none shrink-0 cursor-pointer",
+          activeTab === "IGNORED"
+            ? "border-primary text-foreground"
+            : "border-transparent text-muted-foreground hover:text-foreground"
+        )}
+      >
+        Ignored <span className="ml-1 text-[10px] opacity-75">({tabCounts.ignored})</span>
       </button>
     </div>
   )

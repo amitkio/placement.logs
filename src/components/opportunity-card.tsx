@@ -44,10 +44,13 @@ const getStatusColorClass = (status: Opportunity["status"]) => {
   switch (status) {
     case "Pending": return "bg-amber-500"
     case "Applied": return "bg-slate-400"
-    case "Interviewing": return "bg-indigo-500"
+    case "OA": return "bg-cyan-500"
+    case "Interview": return "bg-violet-500"
+    case "HR": return "bg-pink-500"
     case "Offer": return "bg-emerald-500"
     case "Rejected": return "bg-rose-500"
     case "Missed": return "bg-neutral-500"
+    case "Ignored": return "bg-orange-500"
   }
 }
 
@@ -199,10 +202,13 @@ export function OpportunityCard({
               <SelectContent>
                 <SelectItem value="Pending">Pending</SelectItem>
                 <SelectItem value="Applied">Applied</SelectItem>
-                <SelectItem value="Interviewing">Interviewing</SelectItem>
+                <SelectItem value="OA">OA</SelectItem>
+                <SelectItem value="Interview">Interview</SelectItem>
+                <SelectItem value="HR">HR</SelectItem>
                 <SelectItem value="Offer">Offer</SelectItem>
                 <SelectItem value="Missed">Missed</SelectItem>
                 <SelectItem value="Rejected">Rejected</SelectItem>
+                <SelectItem value="Ignored">Ignored</SelectItem>
               </SelectContent>
             </Select>
 
@@ -274,14 +280,17 @@ export function OpportunityCard({
                 <SelectContent>
                   <SelectItem value="Pending">Pending</SelectItem>
                   <SelectItem value="Applied">Applied</SelectItem>
-                  <SelectItem value="Interviewing">Interviewing</SelectItem>
+                  <SelectItem value="OA">OA</SelectItem>
+                  <SelectItem value="Interview">Interview</SelectItem>
+                  <SelectItem value="HR">HR</SelectItem>
                   <SelectItem value="Offer">Offer</SelectItem>
                   <SelectItem value="Missed">Missed</SelectItem>
                   <SelectItem value="Rejected">Rejected</SelectItem>
+                  <SelectItem value="Ignored">Ignored</SelectItem>
                 </SelectContent>
               </Select>
 
-              {op.form_urls.length > 0 && (
+            {op.form_urls.length > 0 && (
                 <a
                   href={op.form_urls[0].url}
                   target="_blank"
@@ -440,10 +449,13 @@ export function OpportunityCard({
                 <SelectContent>
                   <SelectItem value="Pending">Pending</SelectItem>
                   <SelectItem value="Applied">Applied</SelectItem>
-                  <SelectItem value="Interviewing">Interviewing</SelectItem>
+                  <SelectItem value="OA">OA</SelectItem>
+                  <SelectItem value="Interview">Interview</SelectItem>
+                  <SelectItem value="HR">HR</SelectItem>
                   <SelectItem value="Offer">Offer</SelectItem>
                   <SelectItem value="Missed">Missed</SelectItem>
                   <SelectItem value="Rejected">Rejected</SelectItem>
+                  <SelectItem value="Ignored">Ignored</SelectItem>
                 </SelectContent>
               </Select>
             </div>

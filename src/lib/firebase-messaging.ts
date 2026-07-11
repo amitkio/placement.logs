@@ -1,6 +1,6 @@
 import { getToken, onMessage } from "firebase/messaging"
-import { doc, setDoc, serverTimestamp } from "firebase/firestore"
-import { db, getMessagingInstance } from "@/lib/firebase"
+import { getAuth } from "firebase/auth"
+import { getMessagingInstance } from "@/lib/firebase"
 
 const DEVICE_ID_KEY = "placement_device_id"
 const FCM_TOKEN_KEY = "placement_fcm_token"
@@ -14,10 +14,9 @@ function getDeviceId(): string {
   return id
 }
 
-async function getStoredFcmToken(): Promise<string | null> {
+function getStoredFcmToken(): string | null {
   const stored = localStorage.getItem(FCM_TOKEN_KEY)
   if (!stored) return null
-
   try {
     const parsed = JSON.parse(stored)
     return parsed.token ?? null
@@ -26,7 +25,7 @@ async function getStoredFcmToken(): Promise<string | null> {
   }
 }
 
-async function setStoredFcmToken(token: string) {
+function setStoredFcmToken(token: string) {
   localStorage.setItem(
     FCM_TOKEN_KEY,
     JSON.stringify({ token, savedAt: Date.now() })
@@ -35,6 +34,29 @@ async function setStoredFcmToken(token: string) {
 
 function clearStoredFcmToken() {
   localStorage.removeItem(FCM_TOKEN_KEY)
+}
+
+async function subscribeToTopics(token: string): Promise<string[]> {
+  const auth = getAuth()
+  const idToken = await auth.currentUser?.getIdToken()
+  if (!idToken) throw new Error("Not authenticated")
+
+  const response = await fetch("/api/notifications", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${idToken}`,
+    },
+    body: JSON.stringify({ action: "subscribe", token }),
+  })
+
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({ error: "Unknown error" }))
+    throw new Error(err.error || "Topic subscription failed")
+  }
+
+  const result = await response.json()
+  return result.topics
 }
 
 export type ForegroundMessageHandler = (payload: {
@@ -47,22 +69,18 @@ export async function requestNotificationPermission(): Promise<
   "granted" | "denied" | "default"
 > {
   if (!("Notification" in window)) return "denied"
-
   if (Notification.permission === "granted") return "granted"
   if (Notification.permission === "denied") return "denied"
-
   const result = await Notification.requestPermission()
   return result
 }
 
-export async function getFcmToken(
-  userEmail: string
-): Promise<string | null> {
+export async function getFcmToken(): Promise<string | null> {
   try {
     const messaging = await getMessagingInstance()
     if (!messaging) return null
 
-    const storedToken = await getStoredFcmToken()
+    const storedToken = getStoredFcmToken()
     if (storedToken) return storedToken
 
     const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY
@@ -71,7 +89,6 @@ export async function getFcmToken(
     const permission = await requestNotificationPermission()
     if (permission !== "granted") return null
 
-    const deviceId = getDeviceId()
     const swRegistration = await navigator.serviceWorker.ready
     const currentToken = await getToken(messaging, {
       vapidKey,
@@ -79,20 +96,8 @@ export async function getFcmToken(
     })
 
     if (currentToken) {
-      await setStoredFcmToken(currentToken)
-
-      const tokenRef = doc(db, "users", userEmail, "fcmTokens", deviceId)
-      await setDoc(
-        tokenRef,
-        {
-          token: currentToken,
-          platform: "web",
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      )
-
+      setStoredFcmToken(currentToken)
+      await subscribeToTopics(currentToken)
       return currentToken
     }
 
@@ -104,11 +109,9 @@ export async function getFcmToken(
   }
 }
 
-export async function refreshFcmToken(
-  userEmail: string
-): Promise<string | null> {
+export async function refreshFcmToken(): Promise<string | null> {
   clearStoredFcmToken()
-  return getFcmToken(userEmail)
+  return getFcmToken()
 }
 
 export function onForegroundMessage(
@@ -140,3 +143,5 @@ export function onForegroundMessage(
     unsubscribe?.()
   }
 }
+
+export { getDeviceId }

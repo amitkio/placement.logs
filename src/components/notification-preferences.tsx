@@ -97,7 +97,7 @@ export function NotificationPreferences({ onClose }: Props) {
           className="h-7 rounded-lg border border-border bg-background px-2 text-xs text-foreground outline-none transition-colors focus-visible:border-blue-500/50 focus-visible:ring-2 focus-visible:ring-blue-500/20"
         >
           <option value="all">All updates</option>
-          <option value="applied_only">Applied only</option>
+          <option value="tracked">Tracked</option>
           <option value="none">None</option>
         </select>
       </div>

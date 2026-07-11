@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/((?!api/|sw\\.js|sw\\.mjs|manifest\\.webmanifest|assets/|registerSW\\.js).*)",
+      "destination": "/index.html"
+    }
+  ]
+}

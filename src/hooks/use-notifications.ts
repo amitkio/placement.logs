@@ -52,7 +52,7 @@ export function useNotifications() {
     setPermission(result)
 
     if (result === "granted" && user?.email) {
-      const token = await getFcmToken(user.email)
+      const token = await getFcmToken()
       setFcmToken(token)
     }
   }, [user])

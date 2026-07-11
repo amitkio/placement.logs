@@ -4,14 +4,14 @@ import { cn } from "@/lib/utils"
 interface StatsOverviewProps {
   forYou: number
   pipelineApplied: number
-  pipelineInterviewing: number
+  pipelineInProcess: number
   pipelineOffers: number
   expiringSoon: number
   newThisWeek: number
 }
 
-export function StatsOverview({ forYou, pipelineApplied, pipelineInterviewing, pipelineOffers, expiringSoon, newThisWeek }: StatsOverviewProps) {
-  const pipelineTotal = pipelineApplied + pipelineInterviewing + pipelineOffers
+export function StatsOverview({ forYou, pipelineApplied, pipelineInProcess, pipelineOffers, expiringSoon, newThisWeek }: StatsOverviewProps) {
+  const pipelineTotal = pipelineApplied + pipelineInProcess + pipelineOffers
 
   return (
     <>
@@ -56,7 +56,7 @@ export function StatsOverview({ forYou, pipelineApplied, pipelineInterviewing, p
               {pipelineTotal}
             </CardTitle>
             <CardDescription className="text-[10px] font-mono text-muted-foreground mt-1">
-              Applied {pipelineApplied} · Int {pipelineInterviewing} · Offer {pipelineOffers}
+              Applied {pipelineApplied} · Proc {pipelineInProcess} · Offer {pipelineOffers}
             </CardDescription>
           </CardHeader>
         </Card>

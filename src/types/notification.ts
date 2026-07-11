@@ -5,7 +5,7 @@ export interface DeadlineReminderPreferences {
 
 export interface NotificationPreferences {
   newPlacements: boolean
-  updates: "all" | "applied_only" | "none"
+  updates: "all" | "tracked" | "none"
   deadlineReminders: DeadlineReminderPreferences
 }
 
@@ -24,7 +24,7 @@ export interface StoredNotification {
 export function defaultNotificationPreferences(): NotificationPreferences {
   return {
     newPlacements: true,
-    updates: "all",
+    updates: "tracked",
     deadlineReminders: {
       enabled: true,
       hoursBefore: [24, 6, 2],

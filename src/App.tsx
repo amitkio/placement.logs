@@ -100,7 +100,7 @@ export function App() {
   const [sortBy, setSortBy] = useState<string>("deadline")
   const [isCompact, setIsCompact] = useState(true)
   const [showMobileFilters, setShowMobileFilters] = useState(false)
-  const [activeTab, setActiveTab] = useState<"ALL" | "ACTIVE" | "IN_PROCESS" | "OFFERS" | "MISSED" | "REJECTED">("ACTIVE")
+  const [activeTab, setActiveTab] = useState<"ALL" | "PENDING" | "IN_PROCESS" | "APPLIED" | "OFFERS" | "MISSED" | "REJECTED" | "IGNORED">("PENDING")
 
   // Current time for deadline calculations (updates every 30s)
   const [now, setNow] = useState(() => Date.now())
@@ -145,16 +145,20 @@ export function App() {
 
         let matchTab = true
         const isExpired = new Date(op.deadline).getTime() <= now
-        if (activeTab === "ACTIVE") {
+        if (activeTab === "PENDING") {
           matchTab = !isExpired && op.status === "Pending"
         } else if (activeTab === "IN_PROCESS") {
-          matchTab = op.status === "Applied" || op.status === "Interviewing"
+          matchTab = op.status === "OA" || op.status === "Interview" || op.status === "HR"
+        } else if (activeTab === "APPLIED") {
+          matchTab = op.status === "Applied"
         } else if (activeTab === "OFFERS") {
           matchTab = op.status === "Offer"
         } else if (activeTab === "MISSED") {
           matchTab = op.status === "Missed" || (isExpired && op.status === "Pending")
         } else if (activeTab === "REJECTED") {
           matchTab = op.status === "Rejected"
+        } else if (activeTab === "IGNORED") {
+          matchTab = op.status === "Ignored"
         }
 
         return matchSearch && matchType && matchEligibility && matchTab
@@ -190,7 +194,7 @@ export function App() {
     )
 
     const pipelineApplied = opportunities.filter(op => op.status === "Applied")
-    const pipelineInterviewing = opportunities.filter(op => op.status === "Interviewing")
+    const pipelineInProcess = opportunities.filter(op => op.status === "OA" || op.status === "Interview" || op.status === "HR")
     const pipelineOffers = opportunities.filter(op => op.status === "Offer")
 
     const expiringSoon = opportunities.filter(op => {
@@ -206,7 +210,7 @@ export function App() {
     return {
       forYou: forYou.length,
       pipelineApplied: pipelineApplied.length,
-      pipelineInterviewing: pipelineInterviewing.length,
+      pipelineInProcess: pipelineInProcess.length,
       pipelineOffers: pipelineOffers.length,
       expiringSoon: expiringSoon.length,
       newThisWeek: newThisWeek.length
@@ -216,13 +220,15 @@ export function App() {
   // Count Tab Items
   const tabCounts = useMemo(() => {
     const all = opportunities.length
-    const active = opportunities.filter(op => new Date(op.deadline).getTime() > now && op.status === "Pending").length
-    const inProcess = opportunities.filter(op => op.status === "Applied" || op.status === "Interviewing").length
+    const pending = opportunities.filter(op => new Date(op.deadline).getTime() > now && op.status === "Pending").length
+    const inProcess = opportunities.filter(op => op.status === "OA" || op.status === "Interview" || op.status === "HR").length
+    const applied = opportunities.filter(op => op.status === "Applied").length
     const offers = opportunities.filter(op => op.status === "Offer").length
     const missed = opportunities.filter(op => op.status === "Missed" || (new Date(op.deadline).getTime() <= now && op.status === "Pending")).length
     const rejected = opportunities.filter(op => op.status === "Rejected").length
+    const ignored = opportunities.filter(op => op.status === "Ignored").length
 
-    return { all, active, inProcess, offers, missed, rejected }
+    return { all, pending, inProcess, applied, offers, missed, rejected, ignored }
   }, [opportunities, now])
 
   if (loading) {
@@ -259,7 +265,7 @@ export function App() {
         <StatsOverview
         forYou={stats.forYou}
         pipelineApplied={stats.pipelineApplied}
-        pipelineInterviewing={stats.pipelineInterviewing}
+        pipelineInProcess={stats.pipelineInProcess}
         pipelineOffers={stats.pipelineOffers}
         expiringSoon={stats.expiringSoon}
         newThisWeek={stats.newThisWeek}
