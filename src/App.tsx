@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect, useCallback } from "react"
 import { Toaster, toast } from "sonner"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { Briefcase } from "lucide-react"
 import { Card, CardHeader, CardTitle } from "@/components/ui/card"
 
@@ -17,6 +18,7 @@ import { useAuth } from "@/contexts/auth-context"
 
 // Modular Components
 import { PwaLoader } from "@/components/pwa-loader"
+import { PwaInstallBanner } from "@/components/pwa-install-banner"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { StatsOverview } from "@/components/stats-overview"
 import { StudentProfile, CompactProfileBar } from "@/components/student-profile"
@@ -272,10 +274,13 @@ export function App() {
   }
 
   return (
+    <TooltipProvider>
     <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-4 py-8 md:px-8 font-sans">
       <Toaster position="bottom-right" richColors />
 
       <DashboardHeader />
+
+      <PwaInstallBanner />
 
       <div className="flex-1">
         <StatsOverview
@@ -355,12 +360,13 @@ export function App() {
       </div>
       </div>
 
-      <footer className="mt-auto border-t border-border/40 pt-3 pb-2 text-center sm:pt-6 sm:pb-4">
+      <footer className="mt-auto border-t border-border/40 pt-3 pb-1 text-center sm:pt-6 sm:pb-4">
         <p className="font-mono text-[9px] text-muted-foreground sm:text-[10px]">
           Created by Amit Krishna · v{import.meta.env.VITE_VERSION}
         </p>
       </footer>
     </div>
+    </TooltipProvider>
   )
 }
 

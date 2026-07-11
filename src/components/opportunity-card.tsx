@@ -3,6 +3,7 @@ import { Check, X, Clock, Calendar, ExternalLink, ChevronDown, ChevronUp, MapPin
 import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select"
+import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import type { Opportunity, Compensation } from "@/types/opportunity"
 
@@ -160,7 +161,8 @@ export function OpportunityCard({
                 variant={op.type === "FTE" ? "default" : "outline"} 
                 className={cn(
                   "font-mono text-[8px] font-bold px-1 h-3.5 leading-none shrink-0",
-                  op.type === "Internship" ? "border-indigo-500/30 bg-indigo-500/5 text-indigo-500 dark:text-indigo-400" : ""
+                  op.type === "Internship" ? "border-indigo-500/30 bg-indigo-500/5 text-indigo-500 dark:text-indigo-400" : "",
+                  showDetailed && "hidden sm:inline"
                 )}
               >
                 {op.type}
@@ -184,10 +186,17 @@ export function OpportunityCard({
             onClick={(e) => e.stopPropagation()}
           >
             {isOpportunityActive ? (
-              <div className="flex items-center gap-1 font-mono text-[10px] text-muted-foreground">
-                <Clock className={cn("size-3", dlInfo.isUrgent ? "text-amber-500 animate-pulse" : "text-muted-foreground")} aria-hidden="true" />
-                <span className={dlInfo.isUrgent ? "text-amber-500 font-bold" : ""}>{dlInfo.text}</span>
-              </div>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="flex items-center gap-1 font-mono text-[10px] text-muted-foreground cursor-default">
+                    <Clock className={cn("size-3", dlInfo.isUrgent ? "text-amber-500 animate-pulse" : "text-muted-foreground")} aria-hidden="true" />
+                    <span className={dlInfo.isUrgent ? "text-amber-500 font-bold" : ""}>{dlInfo.text}</span>
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {new Date(op.deadline).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                </TooltipContent>
+              </Tooltip>
             ) : null}
 
             <Select
@@ -339,7 +348,7 @@ export function OpportunityCard({
               )}
             </div>
             {isOpportunityActive ? (
-              <span className="sm:hidden flex items-center gap-1.5">
+              <span className="flex items-center gap-1.5">
                 <Clock className="size-3" aria-hidden="true" />
                 Deadline: {new Date(op.deadline).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
               </span>
