@@ -1,4 +1,4 @@
-import { Search, SlidersHorizontal, LayoutGrid, LayoutList, ArrowUpDown } from "lucide-react"
+import { Search, SlidersHorizontal, ChevronsDown, ChevronsUp, ArrowUpDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -20,8 +20,8 @@ interface FiltersBarProps {
   setEligibilityFilter: (val: boolean) => void
   sortBy: string
   setSortBy: (val: string) => void
-  isCompact: boolean
-  setIsCompact: (updater: boolean | ((prev: boolean) => boolean)) => void
+  expandAll: boolean
+  onToggleExpandAll: () => void
   showMobileFilters: boolean
   setShowMobileFilters: (updater: boolean | ((prev: boolean) => boolean)) => void
   isFilterActive: boolean
@@ -36,8 +36,8 @@ export function FiltersBar({
   setEligibilityFilter,
   sortBy,
   setSortBy,
-  isCompact,
-  setIsCompact,
+  expandAll,
+  onToggleExpandAll,
   showMobileFilters,
   setShowMobileFilters,
   isFilterActive
@@ -70,18 +70,18 @@ export function FiltersBar({
         <Button
           variant="outline"
           size="sm"
-          onClick={() => setIsCompact(prev => !prev)}
+          onClick={onToggleExpandAll}
           className="h-8 gap-1 font-mono text-[10px] flex-1"
         >
-          {isCompact ? (
+          {expandAll ? (
             <>
-              <LayoutGrid className="size-3" aria-hidden="true" />
-              <span>Detail view</span>
+              <ChevronsUp className="size-3" aria-hidden="true" />
+              <span>Collapse all</span>
             </>
           ) : (
             <>
-              <LayoutList className="size-3" aria-hidden="true" />
-              <span>Quick view</span>
+              <ChevronsDown className="size-3" aria-hidden="true" />
+              <span>Expand all</span>
             </>
           )}
         </Button>
@@ -150,18 +150,18 @@ export function FiltersBar({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setIsCompact(prev => !prev)}
+            onClick={onToggleExpandAll}
             className="h-9 gap-1.5 font-mono text-xs"
           >
-            {isCompact ? (
+            {expandAll ? (
               <>
-                <LayoutGrid className="size-3" aria-hidden="true" />
-                <span>Detail view</span>
+                <ChevronsUp className="size-3" aria-hidden="true" />
+                <span>Collapse all</span>
               </>
             ) : (
               <>
-                <LayoutList className="size-3" aria-hidden="true" />
-                <span>Quick view</span>
+                <ChevronsDown className="size-3" aria-hidden="true" />
+                <span>Expand all</span>
               </>
             )}
           </Button>

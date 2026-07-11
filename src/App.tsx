@@ -146,14 +146,6 @@ export function App() {
     return () => clearInterval(id)
   }, [])
 
-  // Keyboard shortcut notification
-  useEffect(() => {
-    toast.info("Tip: Press 'D' on your keyboard to toggle dark mode.", {
-      duration: 5500,
-      position: "bottom-right"
-    })
-  }, [])
-
   // Profile Save handler
   const handleSaveProfile = useCallback((cgpa: number, branch: string, backlogs: number) => {
     updateProfile(cgpa, branch, backlogs)

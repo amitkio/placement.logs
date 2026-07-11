@@ -38,7 +38,8 @@ interface OpportunityCardProps {
   studentBranch: string
   studentBacklogs: number
   onStatusChange: (id: string, status: Opportunity["status"]) => void
-  isCompact?: boolean
+  isExpanded: boolean
+  onToggleExpanded: () => void
 }
 
 const getStatusColorClass = (status: Opportunity["status"]) => {
@@ -78,17 +79,9 @@ export function OpportunityCard({
   studentBranch,
   studentBacklogs,
   onStatusChange,
-  isCompact = false
+  isExpanded,
+  onToggleExpanded
 }: OpportunityCardProps) {
-  const [isLocalExpanded, setIsLocalExpanded] = useState(false)
-  const [prevCompact, setPrevCompact] = useState(isCompact)
-
-  // Reset expanded state when compact mode changes (without useEffect)
-  if (isCompact !== prevCompact) {
-    setPrevCompact(isCompact)
-    setIsLocalExpanded(false)
-  }
-
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30_000)
@@ -115,22 +108,16 @@ export function OpportunityCard({
     }
   }, [op.eligibility, studentCgpa, studentBranch, studentBacklogs])
   const dlInfo = useMemo(() => computeDeadlineText(op.deadline, now), [op.deadline, now])
-  const showDetailed = !isCompact || isLocalExpanded
   const isOpportunityActive = op.status === "Pending" && !dlInfo.isExpired
 
   return (
     <div
-      onClick={() => {
-        if (isCompact) {
-          setIsLocalExpanded(prev => !prev)
-        }
-      }}
+      onClick={onToggleExpanded}
       className={cn(
-        "relative overflow-hidden rounded-xl border bg-card transition-all duration-300 select-none",
+        "relative overflow-hidden rounded-xl border bg-card transition-all duration-300 select-none cursor-pointer hover:bg-muted/5",
         elInfo.eligible
           ? "border-border hover:border-foreground/30"
-          : "border-destructive/20 opacity-95 hover:opacity-100",
-        isCompact ? "cursor-pointer hover:bg-muted/5" : ""
+          : "border-destructive/20 opacity-95 hover:opacity-100"
       )}
     >
       {isOpportunityActive && dlInfo.progress > 0 ? (
@@ -155,24 +142,21 @@ export function OpportunityCard({
             </div>
             
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className={cn("font-heading font-semibold text-xs text-foreground truncate shrink-0 sm:max-w-none sm:text-sm", showDetailed ? "max-w-none" : "max-w-[55%]")}>{op.company}</span>
-              <span className={cn("font-mono text-[9px] text-muted-foreground min-w-0 flex-1 truncate sm:text-[10px]", showDetailed && "hidden sm:inline-flex")}>{op.role}</span>
+              <span className={cn("font-heading font-semibold text-xs text-foreground truncate shrink-0 sm:max-w-none sm:text-sm", isExpanded ? "max-w-none" : "max-w-[55%]")}>{op.company}</span>
+              <span className={cn("font-mono text-[9px] text-muted-foreground min-w-0 flex-1 truncate sm:text-[10px]", isExpanded && "hidden sm:inline-flex")}>{op.role}</span>
               <Badge 
                 variant={op.type === "FTE" ? "default" : "outline"} 
                 className={cn(
                   "font-mono text-[8px] font-bold px-1 h-3.5 leading-none shrink-0",
                   op.type === "Internship" ? "border-indigo-500/30 bg-indigo-500/5 text-indigo-500 dark:text-indigo-400" : "",
-                  showDetailed && "hidden sm:inline"
+                  isExpanded && "hidden sm:inline"
                 )}
               >
                 {op.type}
               </Badge>
             </div>
 
-            <span className={cn(
-                "font-mono text-xs font-bold text-foreground shrink-0 ml-1 sm:text-sm",
-                isCompact ? "hidden" : "inline"
-              )}>
+            <span className="hidden font-mono text-xs font-bold text-foreground shrink-0 ml-1 sm:text-sm">
               {op.type === "Internship" && op.stipend
                 ? formatComp(op.stipend)
                 : op.ctc || op.ppo_ctc
@@ -237,21 +221,20 @@ export function OpportunityCard({
               </a>
             ) : null}
 
-            {isCompact ? (
-              <ChevronDown 
-                className={cn(
-                  "size-3.5 text-muted-foreground/60 shrink-0 transition-transform duration-300",
-                  isLocalExpanded ? "rotate-180" : "rotate-0"
-                )} 
-                aria-hidden="true" 
-              />
-            ) : null}
+            <ChevronDown 
+              className={cn(
+                "size-3.5 text-muted-foreground/60 shrink-0 transition-transform duration-300",
+                isExpanded ? "rotate-180" : "rotate-0"
+              )} 
+              aria-hidden="true" 
+            />
+
           </div>
 
           <div 
             className={cn(
               "flex sm:hidden items-center gap-2 shrink-0 transition-all duration-300",
-              showDetailed ? "opacity-0 pointer-events-none scale-95" : "opacity-100 scale-100"
+              isExpanded ? "opacity-0 pointer-events-none scale-95" : "opacity-100 scale-100"
             )}
           >
             {isOpportunityActive ? (
@@ -272,7 +255,7 @@ export function OpportunityCard({
             <ChevronDown className="size-3 text-muted-foreground/60 shrink-0" aria-hidden="true" />
           </div>
 
-          {showDetailed && (
+          {isExpanded && (
             <div 
               className="flex sm:hidden items-center gap-3 shrink-0"
               onClick={(e) => e.stopPropagation()}
@@ -318,7 +301,7 @@ export function OpportunityCard({
         <div
           className={cn(
             "transition-all duration-300 ease-in-out overflow-hidden flex flex-col gap-3 text-xs leading-normal",
-            showDetailed 
+            isExpanded 
               ? "max-h-[800px] opacity-100 mt-3 pt-3 border-t border-border/30" 
               : "max-h-0 opacity-0 mt-0 pt-0 border-t-0 pointer-events-none"
           )}
@@ -485,17 +468,15 @@ export function OpportunityCard({
                 </a>
               )}
 
-              {isCompact ? (
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  className="size-7 text-muted-foreground/60 hover:text-foreground shrink-0"
-                  onClick={() => setIsLocalExpanded(false)}
-                  aria-label="Collapse card"
-                >
-                  <ChevronUp className="size-3.5" aria-hidden="true" />
-                </Button>
-              ) : null}
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="size-7 text-muted-foreground/60 hover:text-foreground shrink-0"
+                onClick={onToggleExpanded}
+                aria-label="Collapse card"
+              >
+                <ChevronUp className="size-3.5" aria-hidden="true" />
+              </Button>
             </div>
           </div>
         </div>
