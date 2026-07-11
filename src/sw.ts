@@ -32,13 +32,13 @@ if (firebaseConfig.apiKey && firebaseConfig.messagingSenderId) {
   const messaging = getMessaging(app)
 
   onBackgroundMessage(messaging, (payload) => {
-    const notificationTitle = payload.notification?.title || "placement.logs"
+    const data = payload.data as Record<string, string> | undefined
+    const notificationTitle = data?.title || "placement.logs"
     const notificationOptions: NotificationOptions & { data?: unknown } = {
-      body: payload.notification?.body,
+      body: data?.body,
       icon: "/pwa-192x192.svg",
       badge: "/pwa-192x192.svg",
-      data: payload.data,
-      requireInteraction: true,
+      data: data,
     }
 
     const swReg = (self as unknown as { registration: ServiceWorkerRegistration }).registration

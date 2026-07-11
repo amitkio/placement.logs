@@ -24,10 +24,16 @@ export async function initMessaging() {
   if (messaging) return messaging
 
   const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY
-  if (!vapidKey) return null
+  if (!vapidKey) {
+    console.warn("FCM disabled: VAPID key not configured (VITE_FIREBASE_VAPID_KEY)")
+    return null
+  }
 
   const supported = await isSupported()
-  if (!supported) return null
+  if (!supported) {
+    console.warn("FCM disabled: browser does not support Firebase Messaging")
+    return null
+  }
 
   messaging = getMessaging(app)
   return messaging

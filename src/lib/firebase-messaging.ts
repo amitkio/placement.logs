@@ -72,7 +72,11 @@ export async function getFcmToken(
     if (permission !== "granted") return null
 
     const deviceId = getDeviceId()
-    const currentToken = await getToken(messaging, { vapidKey })
+    const swRegistration = await navigator.serviceWorker.ready
+    const currentToken = await getToken(messaging, {
+      vapidKey,
+      serviceWorkerRegistration: swRegistration,
+    })
 
     if (currentToken) {
       await setStoredFcmToken(currentToken)
@@ -93,7 +97,8 @@ export async function getFcmToken(
     }
 
     return null
-  } catch {
+  } catch (e) {
+    console.error("getFcmToken failed:", e)
     clearStoredFcmToken()
     return null
   }
