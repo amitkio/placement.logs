@@ -2,7 +2,6 @@ import { useState, useMemo, useEffect, useCallback } from "react"
 import { Toaster, toast } from "sonner"
 import { Briefcase, Loader2 } from "lucide-react"
 import { Card, CardHeader, CardTitle } from "@/components/ui/card"
-import { useRegisterSW } from "virtual:pwa-register/react"
 
 // Types
 import type { Opportunity, UserPlacementStatus } from "@/types/opportunity"
@@ -50,22 +49,37 @@ export function App() {
   const { statuses: userStatuses, setStatus } = useUserStatuses()
   const { profile, updateProfile } = useStudentProfile()
 
-  const { needRefresh, updateServiceWorker } = useRegisterSW({
-    immediate: true,
-  })
-
   useEffect(() => {
-    if (needRefresh) {
+    function showUpdateToast(reg: ServiceWorkerRegistration) {
       toast("A new version is available", {
         description: "Reload to get the latest changes",
         action: {
           label: "Reload",
-          onClick: () => updateServiceWorker(true),
+          onClick: () => {
+            navigator.serviceWorker.addEventListener("controllerchange", () => {
+              window.location.reload()
+            }, { once: true })
+            reg.waiting?.postMessage({ type: "SKIP_WAITING" })
+          },
         },
         duration: Infinity,
       })
     }
-  }, [needRefresh, updateServiceWorker])
+
+    navigator.serviceWorker.ready.then((reg) => {
+      if (reg.waiting) showUpdateToast(reg)
+      reg.onupdatefound = () => {
+        reg.installing?.addEventListener("statechange", () => {
+          if (
+            reg.installing?.state === "installed" &&
+            navigator.serviceWorker.controller
+          ) {
+            showUpdateToast(reg)
+          }
+        })
+      }
+    })
+  }, [])
 
   const studentCgpa = profile.cgpa
   const studentBranch = profile.branch

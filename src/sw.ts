@@ -88,6 +88,12 @@ const swClients = (self as unknown as {
 
 const swLocation = (self as unknown as { location: Location }).location
 
+self.addEventListener("message", (event) => {
+  if ((event as MessageEvent).data?.type === "SKIP_WAITING") {
+    (self as unknown as { skipWaiting(): void }).skipWaiting()
+  }
+})
+
 self.addEventListener("notificationclick", (event) => {
   const e = event as unknown as {
     notification: { close(): void; data: unknown }
