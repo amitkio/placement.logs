@@ -126,7 +126,7 @@ export function NotificationCenter() {
       </Button>
 
       {open && (
-        <div className="absolute left-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-xl border border-border bg-popover p-2 shadow-lg data-open:animate-in data-open:fade-in data-open:zoom-in-95 sm:left-auto sm:right-0">
+        <div className="fixed left-1/2 top-12 z-50 -translate-x-1/2 w-[calc(100vw-1.5rem)] max-w-80 rounded-xl border border-border bg-popover p-2 shadow-lg data-open:animate-in data-open:fade-in data-open:zoom-in-95 sm:absolute sm:left-auto sm:right-2 sm:top-full sm:translate-x-0 sm:mt-2 sm:w-80 sm:max-w-[calc(100vw-1.5rem)]">
           <div className="mb-2 flex items-center justify-between px-2">
             <span className="text-xs font-semibold text-foreground">
               Notifications

@@ -2,23 +2,24 @@ import { LogOut } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/contexts/auth-context"
 import { NotificationCenter } from "@/components/notification-center"
+import { ThemeToggle } from "@/components/theme-toggle"
 
 export function DashboardHeader() {
   const { user, signOut } = useAuth()
 
   return (
-    <header className="mb-4 flex flex-col justify-between gap-2 border-b border-border/40 pb-4 sm:mb-8 sm:flex-row sm:items-center sm:pb-6">
-      <div className="flex items-baseline justify-between sm:block">
+    <header className="mb-4 flex flex-row items-center justify-between gap-2 border-b border-border/40 pb-4 sm:mb-8 sm:pb-6">
+      <div className="flex flex-col">
         <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
           placement<span className="text-muted-foreground font-light">.logs</span>
         </h1>
-        <div className="flex items-center gap-1.5 sm:mt-1 md:gap-2">
+        <div className="hidden sm:flex items-center gap-1.5 sm:mt-1 md:gap-2">
           <span className="inline-block size-1.5 rounded-full bg-emerald-500 animate-pulse" />
           <span className="font-mono text-[9px] tracking-wider text-muted-foreground uppercase sm:text-xs">Your placement tracker</span>
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-3 sm:justify-start">
+      <div className="flex items-center gap-1.5 sm:gap-3">
         {user?.email && (
           <span className="hidden font-mono text-[10px] text-muted-foreground sm:inline" title={user.email}>
             {user.displayName || user.email}
@@ -26,6 +27,8 @@ export function DashboardHeader() {
         )}
 
         <NotificationCenter />
+
+        <ThemeToggle />
 
         <Button
           variant="ghost"
