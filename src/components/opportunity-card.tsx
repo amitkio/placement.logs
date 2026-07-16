@@ -7,7 +7,8 @@ import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip
 import { cn } from "@/lib/utils"
 import type { Opportunity, Compensation } from "@/types/opportunity"
 
-function formatINR(n: number): string {
+function formatINR(n: number | null | undefined): string {
+  if (typeof n !== "number" || !isFinite(n) || isNaN(n) || n <= 0) return ""
   if (n >= 1e7) return `${(n / 1e7).toFixed(1)}Cr`
   if (n >= 1e5) return `${(n / 1e5).toFixed(1)}L`
   if (n >= 1e3) return `${(n / 1e3).toFixed(0)}K`
@@ -16,20 +17,29 @@ function formatINR(n: number): string {
 
 function formatComp(comp: Compensation | null): string {
   if (!comp) return ""
-  const range = comp.min === comp.max
-    ? `₹${formatINR(comp.max)}`
-    : `₹${formatINR(comp.min)} - ₹${formatINR(comp.max)}`
+  const minVal = typeof comp.min === "number" && isFinite(comp.min) && comp.min > 0 ? comp.min : null
+  const maxVal = typeof comp.max === "number" && isFinite(comp.max) && comp.max > 0 ? comp.max : null
+
+  if (!minVal && !maxVal) return ""
+
+  const minStr = minVal ? `₹${formatINR(minVal)}` : ""
+  const maxStr = maxVal ? `₹${formatINR(maxVal)}` : ""
+
+  let range = ""
+  if (minVal && maxVal) {
+    range = minVal === maxVal ? minStr : `${minStr} - ${maxStr}`
+  } else {
+    range = minStr || maxStr
+  }
+
   const suffix = comp.interval === "monthly" ? "/mo" : "/yr"
-  return range + suffix
+  return range ? range + suffix : ""
 }
 
 function formatCompDetailed(comp: Compensation | null, label: string): string {
-  if (!comp) return ""
-  const range = comp.min === comp.max
-    ? `₹${formatINR(comp.max)}`
-    : `₹${formatINR(comp.min)} - ₹${formatINR(comp.max)}`
-  const suffix = comp.interval === "monthly" ? "/mo" : "/yr"
-  return `${label}: ${range}${suffix}`
+  const formatted = formatComp(comp)
+  if (!formatted) return ""
+  return `${label}: ${formatted}`
 }
 
 interface OpportunityCardProps {
@@ -63,7 +73,7 @@ function computeDeadlineText(isoString: string, now: number) {
   const hours = Math.floor(diff / (1000 * 60 * 60))
   const days = Math.floor(hours / 24)
 
-  const maxWindow = 10 * 24 * 60 * 60 * 1000
+  const maxWindow = 3 * 24 * 60 * 60 * 1000
   const progress = Math.min(100, Math.max(0, (diff / maxWindow) * 100))
 
   if (days > 0) {
@@ -120,11 +130,11 @@ export function OpportunityCard({
           : "border-destructive/20 opacity-95 hover:opacity-100"
       )}
     >
-      {isOpportunityActive && dlInfo.progress > 0 ? (
+      {isOpportunityActive && dlInfo.progress > 0 && dlInfo.progress < 100 ? (
         <div
           className={cn(
             "absolute top-0 left-0 h-[2px] transition-all duration-300",
-            dlInfo.isUrgent ? "bg-amber-500" : "bg-primary"
+            dlInfo.isUrgent ? "bg-red-500" : "bg-primary"
           )}
           style={{ width: `${dlInfo.progress}%` }}
         />
@@ -157,11 +167,9 @@ export function OpportunityCard({
             </div>
 
             <span className="hidden font-mono text-xs font-bold text-foreground shrink-0 ml-1 sm:text-sm">
-              {op.type === "Internship" && op.stipend
-                ? formatComp(op.stipend)
-                : op.ctc || op.ppo_ctc
-                  ? [formatComp(op.ctc), op.ppo_ctc && JSON.stringify(op.ppo_ctc) !== JSON.stringify(op.ctc) ? formatComp(op.ppo_ctc) : ""].filter(Boolean).join(" · ")
-                  : formatComp(op.stipend) || "—"}
+              {op.type === "Internship"
+                ? [formatComp(op.stipend), formatComp(op.ppo_ctc)].filter(Boolean).join(" · ") || "—"
+                : formatComp(op.ctc) || "—"}
             </span>
           </div>
 
@@ -173,8 +181,8 @@ export function OpportunityCard({
               <Tooltip>
                 <TooltipTrigger asChild>
                   <div className="flex items-center gap-1 font-mono text-[10px] text-muted-foreground cursor-default">
-                    <Clock className={cn("size-3", dlInfo.isUrgent ? "text-amber-500 animate-pulse" : "text-muted-foreground")} aria-hidden="true" />
-                    <span className={dlInfo.isUrgent ? "text-amber-500 font-bold" : ""}>{dlInfo.text}</span>
+                    <Clock className={cn("size-3", dlInfo.isUrgent ? "text-red-500 animate-pulse" : "text-muted-foreground")} aria-hidden="true" />
+                    <span className={dlInfo.isUrgent ? "text-red-500 font-bold" : ""}>{dlInfo.text}</span>
                   </div>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -240,7 +248,7 @@ export function OpportunityCard({
             {isOpportunityActive ? (
               <span className={cn(
                 "font-mono text-[9px] font-medium shrink-0",
-                dlInfo.isUrgent ? "text-amber-500 font-bold animate-pulse" : "text-muted-foreground"
+                dlInfo.isUrgent ? "text-red-500 font-bold animate-pulse" : "text-muted-foreground"
               )}>
                 {dlInfo.text.replace(" left", "")}
               </span>
@@ -363,19 +371,21 @@ export function OpportunityCard({
             </div>
           </div>
 
-          {(op.stipend || op.ctc || op.ppo_ctc) && (
+          {((op.type === "Internship" && (op.stipend || op.ppo_ctc)) || (op.type === "FTE" && op.ctc)) && (
             <div className="rounded-lg bg-muted/20 border border-border/30 p-2.5 font-mono">
               <span className="text-[9px] text-muted-foreground uppercase tracking-wider">Compensation</span>
               <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-foreground text-[10px]">
-                {op.stipend && (
-                  <span>{formatCompDetailed(op.stipend, op.type === "Internship" ? "Stipend" : "Stipend")}</span>
+                {op.type === "Internship" && op.stipend && (
+                  <span>{formatCompDetailed(op.stipend, "Stipend")}</span>
                 )}
-                {op.ctc && (
+                {op.type === "FTE" && op.ctc && (
                   <span>{formatCompDetailed(op.ctc, "FTE CTC")}</span>
                 )}
-                {op.ppo_ctc && (
+                {op.type === "Internship" && op.ppo_ctc && op.ppo_ctc.max > 0 ? (
                   <span>{formatCompDetailed(op.ppo_ctc, "PPO CTC")}</span>
-                )}
+                ) : op.type === "Internship" ? (
+                  <span className="text-muted-foreground/60 line-through">No PPO</span>
+                ) : null}
               </div>
             </div>
           )}

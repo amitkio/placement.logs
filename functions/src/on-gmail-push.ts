@@ -34,13 +34,16 @@ export const onGmailPush = onMessagePublished(
     const configRef = firestore.doc("config/gmailWatch")
 
     let storedHistoryId: string
-    let threadIds: string[]
+    let pendingLabelId: string
+    let threads: Array<{ threadId: string; messageId: string }>
 
     try {
       // Phase 1: atomic claim — no external calls
-      storedHistoryId = await firestore.runTransaction(async (tx) => {
+      const result = await firestore.runTransaction(async (tx) => {
         const snap = await tx.get(configRef)
-        const stored = snap.data()?.historyId ?? "0"
+        const data = snap.data()
+        const stored = data?.historyId ?? "0"
+        const labelId = data?.pendingLabelId ?? ""
         if (BigInt(publishedHistoryId) <= BigInt(stored)) {
           throw new SkipError("stale")
         }
@@ -48,8 +51,10 @@ export const onGmailPush = onMessagePublished(
           historyId: publishedHistoryId,
           lastClaim: { processing: true, claimedAt: FieldValue.serverTimestamp() },
         }, { merge: true })
-        return stored
+        return { storedHistoryId: stored, pendingLabelId: labelId }
       })
+      storedHistoryId = result.storedHistoryId
+      pendingLabelId = result.pendingLabelId
 
       // Phase 2: external call — outside the transaction
       const gmail = await getGmailClient()
@@ -58,21 +63,22 @@ export const onGmailPush = onMessagePublished(
         startHistoryId: storedHistoryId,
         historyTypes: ["messageAdded", "labelAdded"],
       })
-      threadIds = extractPendingThreadIds(history.data)
+      threads = extractPendingThreadIds(history.data)
     } catch (e) {
       if (e instanceof SkipError) {
-        logger.info("skipping stale/duplicate historyId", { publishedHistoryId })
+        logger.info("Skipping stale or duplicate history ID.", { publishedHistoryId })
         return
       }
       throw e
     }
 
-    for (const threadId of threadIds) {
+    for (const { threadId, messageId } of threads) {
       try {
-        await processThread(threadId)
+        await processThread(threadId, messageId, pendingLabelId)
       } catch (err) {
-        logger.error(`Thread processing failed for thread ${threadId}: ${err instanceof Error ? err.message : String(err)}`, {
+        logger.error("Thread processing failed.", {
           threadId,
+          messageId,
           error: err instanceof Error ? { message: err.message, stack: err.stack } : err
         })
       }
@@ -80,45 +86,59 @@ export const onGmailPush = onMessagePublished(
   }
 )
 
-async function processThread(threadId: string) {
+async function processThread(threadId: string, messageId: string, pendingLabelId: string) {
   const gmail = await getGmailClient()
-  logger.info("processing thread", { threadId })
+  logger.info("Processing thread started.", { threadId, messageId })
 
-  // Ledger check — skip if already processed (idempotency across Pub/Sub redeliveries)
-  const ledgerRef = firestore.doc(`processedThreads/${threadId}`)
-  
-  // Atomic claim to prevent concurrent execution race conditions
+  // Ledger keyed on messageId — each email in a thread gets its own unique claim.
+  // This allows update emails (same threadId, new messageId) to be processed correctly.
+  const ledgerRef = firestore.doc(`processedMessages/${messageId}`)
+
+  // Atomic claim to prevent concurrent execution race conditions across Pub/Sub redeliveries
   const claimed = await firestore.runTransaction(async (tx) => {
     const snap = await tx.get(ledgerRef)
     if (snap.exists) return false
     tx.set(ledgerRef, {
       claimedAt: FieldValue.serverTimestamp(),
       status: "processing",
+      threadId,
     })
     return true
   })
 
   if (!claimed) {
-    logger.info("thread already claimed or processed, skipping", { threadId })
+    logger.info("Message already claimed or processed. Skipping.", { threadId, messageId })
     return
   }
 
   try {
     // Fetch thread from Gmail
     const thread = await gmail.users.threads.get({ userId: "me", id: threadId })
-  const messages = thread.data.messages ?? []
-  const latest = messages[messages.length - 1]
-  if (!latest) {
-    logger.warn("thread has no messages", { threadId })
-    return
-  }
+    const messages = thread.data.messages ?? []
+
+    // Safety check: ensure the thread has the custom Pending label
+    const hasPendingLabel = messages.some(m => m.labelIds?.includes(pendingLabelId))
+    if (!hasPendingLabel) {
+      logger.info("Skipping thread processing: Target custom pending label not found in message labels.", { threadId })
+      await ledgerRef.delete().catch(() => {})
+      return
+    }
+
+    const latest = messages[messages.length - 1]
+    if (!latest) {
+      logger.warn("Thread has no messages. Skipping.", { threadId })
+      return
+    }
 
   const plainBody = extractPlainBody(latest)
   const htmlBody = extractHtmlBody(latest)
-  if (!plainBody) {
-    logger.warn("thread message has no body", { threadId })
+  if (!plainBody && !htmlBody) {
+    logger.warn("Thread message has no body content. Skipping.", { threadId })
     return
   }
+
+  // Pass HTML directly if available so Gemini reads raw HTML tables and formatting natively
+  const emailText = htmlBody ?? plainBody ?? ""
 
   // Layer 1: match by threadId in Firestore
   let matchedPlacement = await findPlacementByThreadId(threadId)
@@ -129,15 +149,15 @@ async function processThread(threadId: string) {
 
   // Extract candidate URLs
   const candidateUrls = extractCandidateUrls(htmlBody, plainBody)
-  logger.info("extracted candidate URLs", { count: candidateUrls.length })
+  logger.debug("Extracted candidate URLs from message.", { urlCount: candidateUrls.length })
 
   // Parse with Gemini
   const geminiResult = await parseEmailWithGemini(
     activePlacements.map(p => ({ id: p.id!, company: p.company, role: p.role })),
-    plainBody,
+    emailText,
     candidateUrls,
   )
-  logger.info("gemini parse result", { isOpportunity: geminiResult.is_opportunity, isUpdate: geminiResult.is_update })
+  logger.debug("Gemini email parsing complete.", { isOpportunity: geminiResult.is_opportunity, isUpdate: geminiResult.is_update })
 
     // Skip non-placement emails
     if (geminiResult.is_opportunity === false) {
@@ -146,7 +166,7 @@ async function processThread(threadId: string) {
         status: "done",
       })
       await swapLabels(threadId, PENDING_LABEL_ID, PROCESSED_LABEL_NAME)
-      logger.info("thread processed (not an opportunity)", { threadId })
+      logger.info("Thread processed: Email is not an opportunity. Skipping.", { threadId })
       return
     }
 
@@ -157,7 +177,7 @@ async function processThread(threadId: string) {
       isUpdate = true
       matchedPlacement = activePlacements.find(p => p.id === geminiResult.matched_placement_id) ?? null
     } else {
-      logger.warn("Gemini matched_placement_id not found in active placements", {
+      logger.warn("Gemini matched placement ID was not found in active opportunities list.", {
         matchedId: geminiResult.matched_placement_id,
       })
     }
@@ -187,22 +207,32 @@ async function processThread(threadId: string) {
     if (geminiResult.slot) fieldsToUpdate.slot = geminiResult.slot
     if (geminiResult.type) fieldsToUpdate.type = geminiResult.type
     if (geminiResult.notes) fieldsToUpdate.notes = geminiResult.notes
-    if (geminiResult.stipend && !isCompensationEmpty(geminiResult.stipend)) {
+    if (geminiResult.stipend && isValidCompensation(geminiResult.stipend)) {
       fieldsToUpdate.stipend = geminiResult.stipend
     }
-    if (geminiResult.ctc && !isCompensationEmpty(geminiResult.ctc)) {
+    if (geminiResult.ctc && isValidCompensation(geminiResult.ctc)) {
       fieldsToUpdate.ctc = geminiResult.ctc
     }
-    if (geminiResult.ppo_ctc && !isCompensationEmpty(geminiResult.ppo_ctc)) {
+    if (geminiResult.ppo_ctc && isValidCompensation(geminiResult.ppo_ctc)) {
       fieldsToUpdate.ppo_ctc = geminiResult.ppo_ctc
     }
 
-    // Eligibility sub-fields
-    const eligPatch: Record<string, any> = {}
-    if (geminiResult.branches?.length) eligPatch.branches = geminiResult.branches
-    if (geminiResult.cgpa != null) eligPatch.cgpa = geminiResult.cgpa
-    if (geminiResult.backlogs != null) eligPatch.backlogs = geminiResult.backlogs
-    if (Object.keys(eligPatch).length > 0) fieldsToUpdate.eligibility = eligPatch
+    // Merge eligibility fields cleanly: union new branches with existing branches, preserve cgpa/backlogs
+    const currentEligibility = currentData.eligibility ?? { cgpa: 0, branches: [], backlogs: 0 }
+    let updatedBranches = currentEligibility.branches ?? []
+    if (geminiResult.branches?.length) {
+      if (geminiResult.branches.includes("ALL") || currentEligibility.branches?.includes("ALL")) {
+        updatedBranches = ["ALL"]
+      } else {
+        updatedBranches = Array.from(new Set([...(currentEligibility.branches ?? []), ...geminiResult.branches]))
+      }
+    }
+
+    fieldsToUpdate.eligibility = {
+      cgpa: geminiResult.cgpa ?? currentEligibility.cgpa ?? 0,
+      branches: updatedBranches,
+      backlogs: geminiResult.backlogs ?? currentEligibility.backlogs ?? 0,
+    }
 
     await firestore.doc(`placements/${matchedPlacement.id}`).set(fieldsToUpdate, { merge: true })
 
@@ -215,7 +245,7 @@ async function processThread(threadId: string) {
     try {
       await publishPlacementNotification(matchedPlacement!, false, geminiResult.update_notes)
     } catch (err) {
-      logger.warn("update notification failed (non-fatal)", { err })
+      logger.warn("Failed to dispatch update notification.", { error: err })
     }
   } else {
     // Create path
@@ -251,9 +281,9 @@ async function processThread(threadId: string) {
       await Promise.allSettled(
         allowedEmails.map(email => createApplicationDoc(email, threadId))
       )
-      logger.info("created application docs", { count: allowedEmails.length })
+      logger.info("Successfully created eager application records for students.", { studentCount: allowedEmails.length })
     } catch (err) {
-      logger.warn("eager application creation failed (non-fatal)", { err })
+      logger.warn("Failed to eagerly create student application records.", { error: err })
     }
 
     // Schedule deadline reminders
@@ -266,7 +296,7 @@ async function processThread(threadId: string) {
       const placementWithId = { ...newPlacement, id: threadId } as FirestorePlacement
       await publishPlacementNotification(placementWithId, true)
     } catch (err) {
-      logger.warn("new placement notification failed (non-fatal)", { err })
+      logger.warn("Failed to dispatch new opportunity notification.", { error: err })
     }
   }
 
@@ -278,7 +308,7 @@ async function processThread(threadId: string) {
 
     // Swap labels
     await swapLabels(threadId, PENDING_LABEL_NAME, PROCESSED_LABEL_NAME)
-    logger.info("thread processed successfully", { threadId })
+    logger.info("Thread processed successfully.", { threadId })
   } catch (err) {
     // Release claim on failure so the thread can be retried
     await ledgerRef.delete().catch(() => {})
@@ -293,7 +323,7 @@ async function swapLabels(threadId: string, removeLabelName: string, addLabelNam
   const removeLabel = labels.labels?.find(l => l.name === removeLabelName)
   const addLabel = labels.labels?.find(l => l.name === addLabelName)
   if (!removeLabel?.id || !addLabel?.id) {
-    logger.warn("label not found for swap", { removeLabelName, addLabelName })
+    logger.warn("Gmail label not found for swap operation.", { removeLabelName, addLabelName })
     return
   }
   // Find the message ID in the thread
@@ -335,22 +365,29 @@ function extractMimePart(payload: any, mimeType: string): any {
   return null
 }
 
-function extractPendingThreadIds(history: any): string[] {
+function extractPendingThreadIds(history: any): Array<{ threadId: string; messageId: string }> {
   if (!history.history) return []
-  const threadIds = new Set<string>()
+  const seen = new Set<string>()
+  const results: Array<{ threadId: string; messageId: string }> = []
   for (const record of history.history) {
     const entries = [
       ...(record.messagesAdded ?? []),
       ...(record.labelsAdded ?? []),
     ]
     for (const entry of entries) {
-      if (entry.message?.threadId) threadIds.add(entry.message.threadId)
+      const { id: messageId, threadId } = entry.message ?? {}
+      if (messageId && threadId && !seen.has(messageId)) {
+        seen.add(messageId)
+        results.push({ threadId, messageId })
+      }
     }
   }
-  return [...threadIds]
+  return results
 }
 
-function isCompensationEmpty(comp: any): boolean {
-  if (!comp) return true
-  return comp.min === null && comp.max === null && comp.interval === null
+function isValidCompensation(comp: any): boolean {
+  if (!comp) return false
+  const hasMin = typeof comp.min === "number" && isFinite(comp.min) && comp.min > 0
+  const hasMax = typeof comp.max === "number" && isFinite(comp.max) && comp.max > 0
+  return hasMin || hasMax
 }

@@ -24,13 +24,13 @@ export const refreshGmailWatch = onSchedule(
       const expirationMs = new Date(data.expiration as string).getTime()
       const oneDayFromNow = Date.now() + 24 * 3600 * 1000
       if (expirationMs > oneDayFromNow) {
-        logger.info("watch still valid, skipping refresh", { expiration: data.expiration })
+        logger.info("Gmail watch is still valid. Skipping refresh.", { expiration: data.expiration })
         return
       }
     }
 
     if (!data?.pendingLabelId) {
-      logger.warn("no pendingLabelId in config, cannot refresh watch")
+      logger.warn("Configuration missing pendingLabelId. Cannot refresh Gmail watch.")
       return
     }
 
@@ -50,7 +50,7 @@ export const refreshGmailWatch = onSchedule(
       refreshedAt: FieldValue.serverTimestamp(),
     })
 
-    logger.info("Gmail watch refreshed", {
+    logger.info("Gmail watch successfully refreshed.", {
       historyId: watchResponse.data.historyId,
       expiration: watchResponse.data.expiration,
     })

@@ -8,14 +8,18 @@ import {
   requestNotificationPermission,
 } from "@/lib/firebase-messaging"
 import { addStoredNotification } from "@/lib/notifications"
+import { ensureDefaultPreferencesPersisted } from "@/hooks/use-notification-preferences"
 import type { StoredNotification } from "@/types/notification"
 
 export function useNotifications() {
   const { user } = useAuth()
   const { preferences } = useNotificationPreferences()
-  const [permission, setPermission] = useState<"granted" | "denied" | "default">(
-    Notification.permission
-  )
+  const [permission, setPermission] = useState<"granted" | "denied" | "default">(() => {
+    if (typeof window !== "undefined" && "Notification" in window) {
+      return Notification.permission
+    }
+    return "denied"
+  })
   const [fcmToken, setFcmToken] = useState<string | null>(null)
 
   useEffect(() => {
@@ -60,6 +64,9 @@ export function useNotifications() {
     if (result === "granted" && user?.email) {
       const token = await getFcmToken()
       setFcmToken(token)
+      if (token) {
+        await ensureDefaultPreferencesPersisted()
+      }
     }
   }, [user])
 

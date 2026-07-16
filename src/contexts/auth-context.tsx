@@ -1,21 +1,19 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react"
 import {
   onAuthStateChanged,
-  signInWithPopup,
-  signInWithRedirect,
-  getRedirectResult,
   signOut as firebaseSignOut,
+  signInWithCredential,
+  GoogleAuthProvider,
   type User
 } from "firebase/auth"
 import { doc, getDoc } from "firebase/firestore"
-import { auth, googleProvider, db } from "@/lib/firebase"
-import { isIOS } from "@/lib/platform"
+import { auth, db } from "@/lib/firebase"
 
 interface AuthContextValue {
   user: User | null
   loading: boolean
   hasAccess: boolean
-  signInWithGoogle: () => Promise<void>
+  signInWithGoogleToken: (idToken: string | null, accessToken: string | null) => Promise<void>
   signOut: () => Promise<void>
 }
 
@@ -27,12 +25,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [hasAccess, setHasAccess] = useState(false)
 
   useEffect(() => {
-    let cancelled = false
     const inflight = { current: 0 }
-
-    getRedirectResult(auth).catch((err) => {
-      if (!cancelled) console.error("Google redirect sign-in failed:", err)
-    })
 
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
       const token = ++inflight.current
@@ -56,16 +49,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })
 
     return () => {
-      cancelled = true
       unsubscribe()
     }
   }, [])
 
-  const signInWithGoogle = async () => {
-    if (isIOS()) {
-      await signInWithRedirect(auth, googleProvider)
-    } else {
-      await signInWithPopup(auth, googleProvider)
+  const signInWithGoogleToken = async (idToken: string | null, accessToken: string | null) => {
+    setLoading(true)
+    try {
+      const credential = GoogleAuthProvider.credential(idToken, accessToken)
+      await signInWithCredential(auth, credential)
+    } catch (error) {
+      console.error("Firebase GIS sign-in failed:", error)
+      alert("Failed to complete Google Sign-In.")
+      setLoading(false)
+      throw error
     }
   }
 
@@ -80,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         loading,
         hasAccess,
-        signInWithGoogle,
+        signInWithGoogleToken,
         signOut
       }}
     >

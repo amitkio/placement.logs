@@ -34,7 +34,7 @@ export function StatsOverview({ forYou, pipelineApplied, pipelineInProcess, pipe
           </div>
         </div>
         {expiringSoon > 0 ? (
-          <div className="text-amber-500 font-bold animate-pulse">
+          <div className="text-red-500 font-bold animate-pulse">
             {expiringSoon} expiring
           </div>
         ) : null}
@@ -64,7 +64,7 @@ export function StatsOverview({ forYou, pipelineApplied, pipelineInProcess, pipe
         <Card className="bg-muted/10">
           <CardHeader className="pb-1">
             <CardDescription className="text-xs font-mono uppercase tracking-wider">Expiring soon</CardDescription>
-            <CardTitle className={cn("text-2xl font-semibold", expiringSoon > 0 ? "text-amber-500" : "")}>
+            <CardTitle className={cn("text-2xl font-semibold", expiringSoon > 0 ? "text-red-500" : "")}>
               {expiringSoon}
             </CardTitle>
           </CardHeader>

@@ -103,15 +103,17 @@ export function StudentProfile({
               </div>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="student-branch" className="font-mono text-xs text-muted-foreground">Branch</label>
-                <Input
+                <select
                   id="student-branch"
                   name="student-branch"
-                  type="text"
                   value={tempBranch}
                   onChange={(e) => setTempBranch(e.target.value)}
-                  className="h-8 font-mono text-sm"
-                  autoComplete="off"
-                />
+                  className="h-8 rounded-lg border border-border bg-background px-2 font-mono text-xs text-foreground outline-none transition-colors focus-visible:border-ring/50 focus-visible:ring-2 focus-visible:ring-ring/20 cursor-pointer"
+                >
+                  {["CSE", "CSBS", "ME", "EEE", "ECE", "EV", "EBE"].map((b) => (
+                    <option key={b} value={b}>{b}</option>
+                  ))}
+                </select>
               </div>
             </div>
             <div className="flex flex-col gap-1.5">
@@ -247,13 +249,17 @@ export function CompactProfileBar({
             </div>
             <div className="flex flex-col gap-1.5">
               <label htmlFor="mobile-branch" className="text-xs font-mono text-muted-foreground">Branch *</label>
-              <Input
+              <select
                 id="mobile-branch"
                 name="mobile-branch"
                 value={tempBranch}
                 onChange={(e) => setTempBranch(e.target.value)}
-                autoComplete="off"
-              />
+                className="h-9 rounded-lg border border-border bg-background px-2 font-mono text-xs text-foreground outline-none transition-colors focus-visible:border-ring/50 focus-visible:ring-2 focus-visible:ring-ring/20 cursor-pointer"
+              >
+                {["CSE", "CSBS", "ME", "EEE", "ECE", "EV", "EBE"].map((b) => (
+                  <option key={b} value={b}>{b}</option>
+                ))}
+              </select>
             </div>
           </div>
           <div className="flex flex-col gap-1.5">

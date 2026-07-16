@@ -28,7 +28,7 @@ export const migrateExistingReminders = onCall(
       scheduled++
     }
 
-    logger.info("migrated existing reminders", { scheduled, total: active.size })
+    logger.info("Successfully migrated existing active placement reminders.", { scheduledCount: scheduled, totalCount: active.size })
     return { scheduled, total: active.size }
   }
 )

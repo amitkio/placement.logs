@@ -2,15 +2,20 @@ import { useAuth } from "@/contexts/auth-context"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ShieldOff } from "lucide-react"
 import { LoginForm } from "@/components/login-form"
+import { PwaLoader } from "@/components/pwa-loader"
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, loading, hasAccess, signOut } = useAuth()
 
-  if (!user && !loading) {
+  if (loading) {
+    return <PwaLoader /> // Show the loader instead of a blank screen while auth/access resolves
+  }
+
+  if (!user) {
     return <LoginForm />
   }
 
-  if (user && !loading && !hasAccess) {
+  if (!hasAccess) {
     return (
       <div className="flex min-h-svh items-center justify-center bg-background p-6 md:p-10">
         <div className="w-full max-w-sm">

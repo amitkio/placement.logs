@@ -10,13 +10,13 @@ export const expirePlacement = onTaskDispatched(
     const { placementId, targetDeadline } = request.data
 
     if (!placementId || !targetDeadline) {
-      logger.error("malformed task payload", { placementId, targetDeadline })
+      logger.error("Invalid task payload received. Missing required fields.", { placementId, targetDeadline })
       return
     }
 
     const snap = await firestore.doc(`placements/${placementId}`).get()
     if (!snap.exists) {
-      logger.info("placement deleted, skipping", { placementId })
+      logger.info("Placement opportunity has been deleted. Skipping expiration.", { placementId })
       return
     }
 
@@ -24,18 +24,18 @@ export const expirePlacement = onTaskDispatched(
 
     // Lazy verification
     if (data.deadline !== targetDeadline) {
-      logger.info("stale task — deadline changed", { placementId, current: data.deadline, expected: targetDeadline })
+      logger.info("Stale task detected: The deadline has been updated. Skipping expiration.", { placementId, current: data.deadline, expected: targetDeadline })
       return
     }
 
     if (data.status === "Expired") {
-      logger.info("already expired", { placementId })
+      logger.info("Placement opportunity has already been marked as expired.", { placementId })
       return
     }
 
     // Safety check: only expire if deadline has actually passed
     if (new Date(data.deadline).getTime() > Date.now()) {
-      logger.info("deadline still in future, skip", { placementId, deadline: data.deadline })
+      logger.info("Safety check failed: The deadline is still in the future. Skipping expiration.", { placementId, deadline: data.deadline })
       return
     }
 
@@ -44,6 +44,6 @@ export const expirePlacement = onTaskDispatched(
       expiredAt: FieldValue.serverTimestamp(),
     })
 
-    logger.info("placement expired", { placementId, deadline: data.deadline })
+    logger.info("Placement opportunity successfully transitioned to Expired status.", { placementId, deadline: data.deadline })
   }
 )

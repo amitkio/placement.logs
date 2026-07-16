@@ -1,8 +1,9 @@
 import { useState, useMemo, useEffect, useCallback } from "react"
 import { Toaster, toast } from "sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { Briefcase, RefreshCw } from "lucide-react"
-import { Card, CardHeader, CardTitle } from "@/components/ui/card"
+import { Briefcase, RefreshCw, ShieldOff } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { LoginForm } from "@/components/login-form"
 
 // Types
 import type { Opportunity, UserPlacementStatus } from "@/types/opportunity"
@@ -20,6 +21,7 @@ import { useAuth } from "@/contexts/auth-context"
 // Modular Components
 import { PwaLoader } from "@/components/pwa-loader"
 import { PwaInstallBanner } from "@/components/pwa-install-banner"
+import { EnableNotificationsBanner } from "@/components/enable-notifications-banner"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { StatsOverview } from "@/components/stats-overview"
 import { StudentProfile, CompactProfileBar } from "@/components/student-profile"
@@ -49,8 +51,8 @@ function checkEligibility(
 }
 
 export function App() {
-  const { user, loading: authLoading } = useAuth()
-  const { placements: rawPlacements, loading: dataLoading, error } = usePlacements()
+  const { user, loading: authLoading, hasAccess, signOut } = useAuth()
+  const { placements: rawPlacements, loading: dataLoading, error } = usePlacements(!!(user && hasAccess))
   const { statuses: userStatuses, setStatus } = useUserStatuses()
   const { profile, updateProfile } = useStudentProfile()
   const [updateRegistration, setUpdateRegistration] = useState<ServiceWorkerRegistration | null>(null)
@@ -290,8 +292,38 @@ export function App() {
     return { all, pending, inProcess, applied, offers, missed, rejected, ignored }
   }, [opportunities, now])
 
-  if (authLoading || dataLoading) {
+  if (authLoading || (user && hasAccess && dataLoading)) {
     return <PwaLoader />
+  }
+
+  if (!user) {
+    return <LoginForm />
+  }
+
+  if (!hasAccess) {
+    return (
+      <div className="flex min-h-svh items-center justify-center bg-background p-6 md:p-10">
+        <div className="w-full max-w-sm">
+          <Card className="text-center">
+            <CardHeader>
+              <ShieldOff className="mx-auto size-10 text-muted-foreground/50" />
+              <CardTitle className="font-heading text-xl">Access Denied</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <p className="text-sm text-muted-foreground">
+                Your account ({user.email}) is not authorized to access this dashboard. Contact your administrator.
+              </p>
+              <button
+                onClick={() => signOut()}
+                className="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground cursor-pointer"
+              >
+                Sign out
+              </button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    )
   }
 
   if (error) {
@@ -309,23 +341,21 @@ export function App() {
 
   return (
     <TooltipProvider>
-    <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-4 py-8 md:px-8 font-sans">
+    <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-4 pt-8 pb-2 md:px-8 md:pb-4 font-sans">
       <Toaster position="bottom-right" richColors />
 
       <DashboardHeader />
 
       {updateRegistration && (
-        <div className="relative overflow-hidden rounded-xl border border-indigo-500/20 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-indigo-500/5 dark:from-indigo-400/10 dark:via-purple-400/5 dark:to-indigo-400/2 p-4 mb-6 shadow-md backdrop-blur-md transition-all duration-300">
-          <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-indigo-500/10 blur-2xl pointer-events-none" />
+        <div className="relative overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white/75 dark:bg-zinc-900/75 p-4 mb-6 shadow-[0_8px_32px_0_rgba(0,0,0,0.06)] dark:shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] backdrop-blur-md transition-all duration-300">
           <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 animate-pulse">
-                <RefreshCw className="size-4 animate-spin [animation-duration:10s]" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 shrink-0">
+                <RefreshCw className="size-4 animate-spin [animation-duration:12s]" />
               </div>
-              <div className="flex flex-col">
-                <span className="font-heading font-bold text-xs tracking-wider text-indigo-600 dark:text-indigo-400 uppercase">System Update</span>
-                <span className="text-xs text-muted-foreground font-medium mt-0.5">A new version of the placement portal is ready. Reload to apply.</span>
-              </div>
+              <span className="text-xs text-muted-foreground font-medium">
+                A new version of <span className="font-semibold text-foreground">placement.logs</span> is ready.
+              </span>
             </div>
             
             <button
@@ -333,15 +363,17 @@ export function App() {
                 const waitingWorker = updateRegistration.waiting || updateRegistration.installing || updateRegistration.active
                 waitingWorker?.postMessage({ type: "SKIP_WAITING" })
               }}
-              className="w-full sm:w-auto px-4 py-2 bg-indigo-600 hover:bg-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white rounded-lg font-semibold text-xs transition-all shadow-sm hover:shadow-indigo-500/25 active:scale-95 cursor-pointer shrink-0 hover:scale-[1.02] flex items-center justify-center gap-1.5"
+              className="w-full sm:w-auto px-4 py-2 bg-zinc-900 hover:bg-black dark:bg-white dark:hover:bg-zinc-100 text-white dark:text-zinc-900 rounded-xl font-medium text-xs shadow-sm transition-all active:scale-[0.97] cursor-pointer shrink-0 flex items-center justify-center gap-1.5 hover:scale-[1.01]"
             >
-              <span>Refresh & Update</span>
+              Update Now
             </button>
           </div>
         </div>
       )}
 
       <PwaInstallBanner />
+
+      <EnableNotificationsBanner />
 
       <div className="flex-1">
         <StatsOverview
@@ -422,7 +454,7 @@ export function App() {
       </div>
       </div>
 
-      <footer className="mt-auto border-t border-border/40 pt-3 pb-1 text-center sm:pt-6 sm:pb-4">
+      <footer className="mt-auto border-t border-border/40 pt-2.5 pb-1 text-center sm:pt-4 sm:pb-2">
         <p className="font-mono text-[9px] text-muted-foreground sm:text-[10px] select-none">
           <DiaTextReveal text={`Created by Amit Krishna · v${import.meta.env.VITE_VERSION}`} repeat={false} />
         </p>

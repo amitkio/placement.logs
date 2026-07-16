@@ -50,7 +50,7 @@ export const setupGmailWatch = onCall(
       setupBy: request.auth.token.email,
     }, { merge: true })
 
-    logger.info("Gmail watch setup complete", {
+    logger.info("Gmail watch configuration setup completed successfully.", {
       historyId: watchResponse.data.historyId,
       expiration: watchResponse.data.expiration,
     })

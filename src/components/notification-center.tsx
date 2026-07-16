@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react"
-import { Bell, BellDot, Clock, Briefcase, RefreshCw, CheckCheck, Settings, BellPlus, Trash2 } from "lucide-react"
+import { Bell, BellDot, Clock, Briefcase, RefreshCw, CheckCheck, Settings, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {
@@ -10,7 +10,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { NotificationPreferences } from "@/components/notification-preferences"
-import { useNotifications } from "@/hooks/use-notifications"
 import {
   getStoredNotifications,
   markAllRead,
@@ -37,7 +36,6 @@ function timeAgo(timestamp: number): string {
 }
 
 export function NotificationCenter() {
-  const { permission, requestPermission } = useNotifications()
   const [open, setOpen] = useState(false)
   const [prefsOpen, setPrefsOpen] = useState(false)
   const [notifications, setNotifications] = useState<StoredNotification[]>(() =>
@@ -115,18 +113,13 @@ export function NotificationCenter() {
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           </>
-        ) : permission === "default" ? (
-          <>
-            <Bell className="size-3.5 sm:size-4" />
-            <span className="absolute top-0 right-0 size-2 rounded-full bg-blue-500 ring-1 ring-background" />
-          </>
         ) : (
           <Bell className="size-3.5 sm:size-4" />
         )}
       </Button>
 
       {open && (
-        <div className="fixed left-1/2 top-12 z-50 -translate-x-1/2 w-[calc(100vw-1.5rem)] max-w-80 rounded-xl border border-border bg-popover p-2 shadow-lg data-open:animate-in data-open:fade-in data-open:zoom-in-95 sm:absolute sm:left-auto sm:right-2 sm:top-full sm:translate-x-0 sm:mt-2 sm:w-80 sm:max-w-[calc(100vw-1.5rem)]">
+        <div className="fixed left-1/2 top-12 z-50 -translate-x-1/2 w-[calc(100vw-1.5rem)] max-w-80 rounded-[16px] bg-card p-2 shadow-[0px_1px_3px_1px_rgba(0,0,0,0.15)] data-open:animate-in data-open:fade-in data-open:zoom-in-95 sm:absolute sm:left-auto sm:right-2 sm:top-full sm:translate-x-0 sm:mt-2 sm:w-80 sm:max-w-[calc(100vw-1.5rem)]">
           <div className="mb-2 flex items-center justify-between px-2">
             <span className="text-xs font-semibold text-foreground">
               Notifications
@@ -168,32 +161,6 @@ export function NotificationCenter() {
             </div>
           </div>
 
-          {permission === "default" && (
-            <div className="flex items-center gap-3 rounded-lg bg-blue-500/10 border border-blue-500/20 px-3 py-2.5 mb-2">
-              <BellPlus className="size-4 shrink-0 text-blue-500" />
-              <div className="flex-1 min-w-0">
-                <p className="text-[11px] font-medium text-foreground">Enable notifications</p>
-                <p className="text-[10px] text-muted-foreground">Get alerts for new placements, updates, and deadlines</p>
-              </div>
-              <Button
-                size="xs"
-                className="shrink-0 bg-blue-500 hover:bg-blue-600 text-white font-medium"
-                onClick={requestPermission}
-              >
-                Enable
-              </Button>
-            </div>
-          )}
-
-          {permission === "denied" && (
-            <div className="flex items-center gap-3 rounded-lg bg-rose-500/10 border border-rose-500/20 px-3 py-2.5 mb-2">
-              <div className="flex-1 min-w-0">
-                <p className="text-[11px] font-medium text-foreground">Notifications blocked</p>
-                <p className="text-[10px] text-muted-foreground">Allow notifications in your browser settings to receive alerts</p>
-              </div>
-            </div>
-          )}
-
           {recent.length === 0 ? (
             <div className="flex flex-col items-center py-8 text-center">
               <Bell className="mb-2 size-6 text-muted-foreground/40" />
@@ -201,9 +168,7 @@ export function NotificationCenter() {
                 No notifications yet
               </p>
               <p className="text-[10px] text-muted-foreground/60">
-                {permission === "granted"
-                  ? "Waiting for new placement alerts…"
-                  : "Enable notifications to get alerts"}
+                Enable notifications to get alerts
               </p>
             </div>
           ) : (

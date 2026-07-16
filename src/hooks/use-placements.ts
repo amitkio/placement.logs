@@ -30,12 +30,25 @@ function convertDoc(docSnap: { id: string; data(): FirestorePlacement }): Opport
   }
 }
 
-export function usePlacements() {
+export function usePlacements(enabled: boolean = true) {
   const [placements, setPlacements] = useState<Opportunity[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(enabled)
   const [error, setError] = useState<string | null>(null)
 
+  // Derive state from props to prevent render flashing/flicker
+  const [prevEnabled, setPrevEnabled] = useState(enabled)
+  if (enabled !== prevEnabled) {
+    setPrevEnabled(enabled)
+    setLoading(enabled)
+  }
+
   useEffect(() => {
+    if (!enabled) {
+      setLoading(false)
+      return
+    }
+
+    setLoading(true)
     const q = query(collection(db, "placements"), orderBy("timestamp", "desc"))
 
     const unsubscribe = onSnapshot(
@@ -53,7 +66,7 @@ export function usePlacements() {
     )
 
     return unsubscribe
-  }, [])
+  }, [enabled])
 
   return { placements, loading, error }
 }
