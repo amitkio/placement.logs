@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/__/auth/(.*)",
+      "destination": "https://placement-logs.firebaseapp.com/__/auth/$1"
+    },
+    {
       "source": "/((?!api/|sw\\.js|sw\\.mjs|manifest\\.webmanifest|assets/|registerSW\\.js).*)",
       "destination": "/index.html"
     }

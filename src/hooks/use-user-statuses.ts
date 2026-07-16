@@ -1,31 +1,8 @@
 import { useState, useEffect, useCallback } from "react"
-import { doc, onSnapshot, setDoc } from "firebase/firestore"
-import { getAuth } from "firebase/auth"
+import { collection, onSnapshot, doc, setDoc, serverTimestamp } from "firebase/firestore"
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/auth-context"
 import type { UserPlacementStatus } from "@/types/opportunity"
-
-function postStatusesToSw(statuses: Record<string, UserPlacementStatus>) {
-  navigator.serviceWorker.controller?.postMessage({
-    type: "SYNC_STATUSES",
-    statuses,
-  })
-}
-
-async function sendSyncPing() {
-  const auth = getAuth()
-  const idToken = await auth.currentUser?.getIdToken()
-  if (!idToken) return
-
-  fetch("/api/notifications", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${idToken}`,
-    },
-    body: JSON.stringify({ action: "sync-statuses" }),
-  }).catch(() => {})
-}
 
 export function useUserStatuses() {
   const { user } = useAuth()
@@ -35,14 +12,16 @@ export function useUserStatuses() {
   useEffect(() => {
     if (!user?.email) return
 
-    const docRef = doc(db, "user_statuses", user.email)
+    const appsRef = collection(db, "users", user.email, "applications")
 
     const unsubscribe = onSnapshot(
-      docRef,
+      appsRef,
       (snap) => {
-        const newStatuses = snap.exists() ? (snap.data().statuses ?? {}) : {}
+        const newStatuses: Record<string, UserPlacementStatus> = {}
+        snap.forEach((d) => {
+          newStatuses[d.id] = d.data().status as UserPlacementStatus
+        })
         setStatuses(newStatuses)
-        postStatusesToSw(newStatuses)
         setLoading(false)
       },
       () => {
@@ -58,17 +37,14 @@ export function useUserStatuses() {
       if (!user?.email) return
 
       const newStatuses = { ...statuses, [placementId]: status }
-
       setStatuses(newStatuses)
-      postStatusesToSw(newStatuses)
 
-      await setDoc(
-        doc(db, "user_statuses", user.email),
-        { statuses: newStatuses },
-        { merge: true }
-      )
-
-      sendSyncPing()
+      const appRef = doc(db, "users", user.email, "applications", placementId)
+      await setDoc(appRef, {
+        placementId,
+        status,
+        updatedAt: serverTimestamp(),
+      }, { merge: true })
     },
     [user, statuses]
   )

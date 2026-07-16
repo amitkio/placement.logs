@@ -1,34 +1,15 @@
 import { useState, useEffect, useCallback } from "react"
 import { doc, getDoc, setDoc } from "firebase/firestore"
-import { getAuth } from "firebase/auth"
 import { db } from "@/lib/firebase"
 import { useAuth } from "@/contexts/auth-context"
 import {
   defaultNotificationPreferences,
   type NotificationPreferences,
 } from "@/types/notification"
-
-function postPreferencesToSw(preferences: NotificationPreferences) {
-  navigator.serviceWorker.controller?.postMessage({
-    type: "SYNC_PREFERENCES",
-    preferences,
-  })
-}
-
-async function sendSyncPing() {
-  const auth = getAuth()
-  const idToken = await auth.currentUser?.getIdToken()
-  if (!idToken) return
-
-  fetch("/api/notifications", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${idToken}`,
-    },
-    body: JSON.stringify({ action: "sync-preferences" }),
-  }).catch(() => {})
-}
+import {
+  subscribeToNewPlacements,
+  unsubscribeFromNewPlacements,
+} from "@/lib/firebase-messaging"
 
 export function useNotificationPreferences() {
   const { user } = useAuth()
@@ -40,38 +21,47 @@ export function useNotificationPreferences() {
   useEffect(() => {
     if (!user?.email) return
 
-    const prefRef = doc(db, "users", user.email, "preferences", "notifications")
+    const userRef = doc(db, "users", user.email)
 
     setLoading(true)
-    getDoc(prefRef)
+    getDoc(userRef)
       .then((snap) => {
         const data = snap.exists()
-          ? { ...defaultNotificationPreferences(), ...(snap.data() as NotificationPreferences) }
+          ? { ...defaultNotificationPreferences(), ...(snap.data().preferences as NotificationPreferences | undefined) }
           : defaultNotificationPreferences()
         setPreferences(data)
-        postPreferencesToSw(data)
       })
       .catch(() => {
-        const defaults = defaultNotificationPreferences()
-        setPreferences(defaults)
-        postPreferencesToSw(defaults)
+        setPreferences(defaultNotificationPreferences())
       })
       .finally(() => setLoading(false))
   }, [user])
+
+  useEffect(() => {
+    if (!user?.email || loading) return
+
+    if (!preferences.newPlacements) {
+      unsubscribeFromNewPlacements()
+    }
+  }, [user, preferences, loading])
 
   const updatePreferences = useCallback(
     async (prefs: NotificationPreferences) => {
       if (!user?.email) return
 
+      const oldPrefs = preferences
       setPreferences(prefs)
-      postPreferencesToSw(prefs)
 
-      const prefRef = doc(db, "users", user.email, "preferences", "notifications")
-      await setDoc(prefRef, prefs, { merge: true })
+      const userRef = doc(db, "users", user.email)
+      await setDoc(userRef, { preferences: prefs }, { merge: true })
 
-      sendSyncPing()
+      if (oldPrefs.newPlacements && !prefs.newPlacements) {
+        await unsubscribeFromNewPlacements()
+      } else if (!oldPrefs.newPlacements && prefs.newPlacements) {
+        await subscribeToNewPlacements()
+      }
     },
-    [user]
+    [user, preferences]
   )
 
   return { preferences, loading, updatePreferences }

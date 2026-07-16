@@ -17,23 +17,26 @@ export function useStudentProfile() {
 
   useEffect(() => {
     if (!user?.email) return
+    const userEmail = user.email
 
     let cancelled = false
 
     async function fetchProfile() {
       try {
-        const docRef = doc(db, "allowed_users", user!.email!)
-        const docSnap = await getDoc(docRef)
+        const userRef = doc(db, "users", userEmail)
+        const userSnap = await getDoc(userRef)
 
         if (cancelled) return
 
-        if (docSnap.exists()) {
-          const data = docSnap.data()
-          setProfile({
-            cgpa: data.cgpa ?? DEFAULT_PROFILE.cgpa,
-            branch: data.branch ?? DEFAULT_PROFILE.branch,
-            backlogs: data.backlogs ?? DEFAULT_PROFILE.backlogs
-          })
+        if (userSnap.exists()) {
+          const data = userSnap.data().profile as StudentProfileData | undefined
+          if (data) {
+            setProfile({
+              cgpa: data.cgpa ?? DEFAULT_PROFILE.cgpa,
+              branch: data.branch ?? DEFAULT_PROFILE.branch,
+              backlogs: data.backlogs ?? DEFAULT_PROFILE.backlogs
+            })
+          }
         }
       } catch {
         // Keep defaults on error
@@ -54,8 +57,8 @@ export function useStudentProfile() {
       setProfile(newProfile)
 
       try {
-        const docRef = doc(db, "allowed_users", user.email)
-        await setDoc(docRef, { cgpa, branch, backlogs }, { merge: true })
+        const userRef = doc(db, "users", user.email)
+        await setDoc(userRef, { profile: newProfile }, { merge: true })
       } catch {
         // Revert on failure — re-read from Firestore
       }

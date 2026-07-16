@@ -1,7 +1,15 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react"
-import { onAuthStateChanged, signInWithPopup, signOut as firebaseSignOut, type User } from "firebase/auth"
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
+  signOut as firebaseSignOut,
+  type User
+} from "firebase/auth"
 import { doc, getDoc } from "firebase/firestore"
 import { auth, googleProvider, db } from "@/lib/firebase"
+import { isIOS } from "@/lib/platform"
 
 interface AuthContextValue {
   user: User | null
@@ -19,30 +27,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [hasAccess, setHasAccess] = useState(false)
 
   useEffect(() => {
+    let cancelled = false
+    const inflight = { current: 0 }
+
+    getRedirectResult(auth).catch((err) => {
+      if (!cancelled) console.error("Google redirect sign-in failed:", err)
+    })
+
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+      const token = ++inflight.current
       setUser(firebaseUser)
       setLoading(true)
 
+      let access = false
       if (firebaseUser?.email) {
         try {
           const docRef = doc(db, "allowed_users", firebaseUser.email)
           const docSnap = await getDoc(docRef)
-          setHasAccess(docSnap.exists())
+          access = docSnap.exists()
         } catch {
-          setHasAccess(false)
+          access = false
         }
-      } else {
-        setHasAccess(false)
       }
 
+      if (token !== inflight.current) return
+      setHasAccess(access)
       setLoading(false)
     })
 
-    return unsubscribe
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
   }, [])
 
   const signInWithGoogle = async () => {
-    await signInWithPopup(auth, googleProvider)
+    if (isIOS()) {
+      await signInWithRedirect(auth, googleProvider)
+    } else {
+      await signInWithPopup(auth, googleProvider)
+    }
   }
 
   const signOut = async () => {

@@ -1,9 +1,20 @@
+import { getMessagingInstance, db, functions, auth } from "@/lib/firebase"
 import { getToken, onMessage } from "firebase/messaging"
-import { getAuth } from "firebase/auth"
-import { getMessagingInstance } from "@/lib/firebase"
+import { httpsCallable } from "firebase/functions"
+import { doc, setDoc, arrayUnion } from "firebase/firestore"
+
+const topicCallable = httpsCallable<{ action: string; token?: string }, { success: boolean; topics?: string[] }>(
+  functions,
+  "manageNotificationTopics"
+)
 
 const DEVICE_ID_KEY = "placement_device_id"
-const FCM_TOKEN_KEY = "placement_fcm_token"
+const SEVEN_DAYS = 7 * 24 * 60 * 60 * 1000
+
+function getFcmTokenKey(): string {
+  const email = auth.currentUser?.email
+  return email ? `placement_fcm_token_${email}` : "placement_fcm_token_anonymous"
+}
 
 function getDeviceId(): string {
   let id = localStorage.getItem(DEVICE_ID_KEY)
@@ -15,10 +26,14 @@ function getDeviceId(): string {
 }
 
 function getStoredFcmToken(): string | null {
-  const stored = localStorage.getItem(FCM_TOKEN_KEY)
+  const stored = localStorage.getItem(getFcmTokenKey())
   if (!stored) return null
   try {
     const parsed = JSON.parse(stored)
+    const age = Date.now() - (parsed.savedAt ?? 0)
+    if (age > SEVEN_DAYS) {
+      return null
+    }
     return parsed.token ?? null
   } catch {
     return null
@@ -27,36 +42,40 @@ function getStoredFcmToken(): string | null {
 
 function setStoredFcmToken(token: string) {
   localStorage.setItem(
-    FCM_TOKEN_KEY,
+    getFcmTokenKey(),
     JSON.stringify({ token, savedAt: Date.now() })
   )
 }
 
 function clearStoredFcmToken() {
-  localStorage.removeItem(FCM_TOKEN_KEY)
+  localStorage.removeItem(getFcmTokenKey())
 }
 
 async function subscribeToTopics(token: string): Promise<string[]> {
-  const auth = getAuth()
-  const idToken = await auth.currentUser?.getIdToken()
-  if (!idToken) throw new Error("Not authenticated")
+  const result = await topicCallable({ action: "subscribe", token })
+  return result.data.topics ?? []
+}
 
-  const response = await fetch("/api/notifications", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${idToken}`,
-    },
-    body: JSON.stringify({ action: "subscribe", token }),
-  })
+async function topicAction(action: string): Promise<void> {
+  await topicCallable({ action }).catch(() => {})
+}
 
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({ error: "Unknown error" }))
-    throw new Error(err.error || "Topic subscription failed")
-  }
+export async function subscribeToNewPlacements(): Promise<void> {
+  await topicAction("subscribe-new")
+}
 
-  const result = await response.json()
-  return result.topics
+export async function unsubscribeFromNewPlacements(): Promise<void> {
+  await topicAction("unsubscribe-new")
+}
+
+async function registerTokenInFirestore(token: string) {
+  const currentUser = auth.currentUser
+  if (!currentUser?.email) return
+
+  const userRef = doc(db, "users", currentUser.email)
+  await setDoc(userRef, {
+    fcmTokens: arrayUnion(token),
+  }, { merge: true }).catch(() => {})
 }
 
 export type ForegroundMessageHandler = (payload: {
@@ -80,9 +99,6 @@ export async function getFcmToken(): Promise<string | null> {
     const messaging = await getMessagingInstance()
     if (!messaging) return null
 
-    const storedToken = getStoredFcmToken()
-    if (storedToken) return storedToken
-
     const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY
     if (!vapidKey) return null
 
@@ -90,18 +106,25 @@ export async function getFcmToken(): Promise<string | null> {
     if (permission !== "granted") return null
 
     const swRegistration = await navigator.serviceWorker.ready
-    const currentToken = await getToken(messaging, {
+    const freshToken = await getToken(messaging, {
       vapidKey,
       serviceWorkerRegistration: swRegistration,
     })
 
-    if (currentToken) {
-      setStoredFcmToken(currentToken)
-      await subscribeToTopics(currentToken)
-      return currentToken
+    if (!freshToken) return null
+
+    const stored = getStoredFcmToken()
+    if (freshToken !== stored) {
+      setStoredFcmToken(freshToken)
+      try {
+        await subscribeToTopics(freshToken)
+        await registerTokenInFirestore(freshToken)
+      } catch {
+        // non-fatal
+      }
     }
 
-    return null
+    return freshToken
   } catch (e) {
     console.error("getFcmToken failed:", e)
     clearStoredFcmToken()
@@ -114,32 +137,72 @@ export async function refreshFcmToken(): Promise<string | null> {
   return getFcmToken()
 }
 
+/**
+ * Silent re-check: calls getToken(), compares against the stored value,
+ * and re-registers with Firestore + topics only when the token has
+ * changed. Safe to call repeatedly (on mount, focus, interval).
+ *
+ * Returns the current valid token, or null if notifications are not
+ * available.
+ */
+let syncInFlight = false
+export async function syncFcmToken(): Promise<string | null> {
+  if (syncInFlight) return getStoredFcmToken()
+  syncInFlight = true
+  try {
+    const messaging = await getMessagingInstance()
+    if (!messaging) return null
+
+    const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY
+    if (!vapidKey) return null
+
+    if (Notification.permission !== "granted") return null
+
+    const swRegistration = await navigator.serviceWorker.ready
+    const freshToken = await getToken(messaging, {
+      vapidKey,
+      serviceWorkerRegistration: swRegistration,
+    })
+    if (!freshToken) return null
+
+    const stored = getStoredFcmToken()
+    if (freshToken !== stored) {
+      setStoredFcmToken(freshToken)
+      await subscribeToTopics(freshToken).catch(() => {})
+      await registerTokenInFirestore(freshToken)
+    }
+    return freshToken
+  } catch (e) {
+    console.error("syncFcmToken failed:", e)
+    return null
+  } finally {
+    syncInFlight = false
+  }
+}
+
 export function onForegroundMessage(
   handler: ForegroundMessageHandler
 ): () => void {
   const vapidKey = import.meta.env.VITE_FIREBASE_VAPID_KEY
   if (!vapidKey) return () => {}
 
+  let cancelled = false
   let unsubscribe: (() => void) | undefined
 
   getMessagingInstance().then((messaging) => {
-    if (!messaging) return
+    if (cancelled || !messaging) return
 
     unsubscribe = onMessage(messaging, (payload) => {
-      const notification =
-        payload.notification as
-          | { title?: string; body?: string }
-          | undefined
-
       handler({
-        title: notification?.title,
-        body: notification?.body,
+        title: (payload.notification as any)?.title,
+        body: (payload.notification as any)?.body,
         data: payload.data as Record<string, string> | undefined,
       })
     })
   })
 
   return () => {
+    cancelled = true
     unsubscribe?.()
   }
 }

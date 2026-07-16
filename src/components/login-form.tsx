@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { useAuth } from "@/contexts/auth-context"
+import { DiaTextReveal } from "@/components/ui/dia-text-reveal"
 
 export function LoginForm() {
   const { signInWithGoogle } = useAuth()
@@ -65,8 +66,8 @@ export function LoginForm() {
       </main>
 
       <footer className="relative z-10 border-t border-border/40 dark:border-white/5 bg-background dark:bg-[#000] py-1.5 text-center">
-        <p className="font-mono text-[10px] text-muted-foreground dark:text-white/70 sm:text-xs">
-          Created by Amit Krishna · v{import.meta.env.VITE_VERSION}
+        <p className="font-mono text-[10px] text-muted-foreground dark:text-white/70 sm:text-xs select-none">
+          <DiaTextReveal text={`Created by Amit Krishna · v${import.meta.env.VITE_VERSION}`} repeat={false} />
         </p>
       </footer>
     </div>

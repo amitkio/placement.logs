@@ -24,8 +24,6 @@ export function useNotifications() {
     const unsub = onForegroundMessage((payload) => {
       const data = payload.data || {}
 
-      if (data.type === "sync") return
-
       const notifType: StoredNotification["type"] | null =
         data.type === "update_placement"
           ? "update_placement"

@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect, useCallback } from "react"
 import { Toaster, toast } from "sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
-import { Briefcase } from "lucide-react"
+import { Briefcase, RefreshCw } from "lucide-react"
 import { Card, CardHeader, CardTitle } from "@/components/ui/card"
 
 // Types
@@ -11,6 +11,7 @@ import type { Opportunity, UserPlacementStatus } from "@/types/opportunity"
 import { usePlacements } from "@/hooks/use-placements"
 import { useUserStatuses } from "@/hooks/use-user-statuses"
 import { useStudentProfile } from "@/hooks/use-student-profile"
+import { useFcmSync } from "@/hooks/use-fcm-sync"
 
 
 // Context
@@ -22,6 +23,7 @@ import { PwaInstallBanner } from "@/components/pwa-install-banner"
 import { DashboardHeader } from "@/components/dashboard-header"
 import { StatsOverview } from "@/components/stats-overview"
 import { StudentProfile, CompactProfileBar } from "@/components/student-profile"
+import { DiaTextReveal } from "@/components/ui/dia-text-reveal"
 import { FiltersBar } from "@/components/filters-bar"
 import { TabNavigation } from "@/components/tab-navigation"
 import { OpportunityCard } from "@/components/opportunity-card"
@@ -51,31 +53,24 @@ export function App() {
   const { placements: rawPlacements, loading: dataLoading, error } = usePlacements()
   const { statuses: userStatuses, setStatus } = useUserStatuses()
   const { profile, updateProfile } = useStudentProfile()
+  const [updateRegistration, setUpdateRegistration] = useState<ServiceWorkerRegistration | null>(null)
+
+  useFcmSync()
 
   useEffect(() => {
-    function showUpdateToast(reg: ServiceWorkerRegistration) {
-      let listenerAttached = false
-      function armControllerChangeListener() {
-        if (listenerAttached) return
-        listenerAttached = true
-        const onChange = () => window.location.reload()
-        navigator.serviceWorker.addEventListener(
-          "controllerchange",
-          onChange,
-          { once: true }
-        )
-      }
+    if (!("serviceWorker" in navigator)) return
 
-      toast("A new version is available", {
-        action: {
-          label: "Reload",
-          onClick: () => {
-            armControllerChangeListener()
-            reg.waiting?.postMessage({ type: "SKIP_WAITING" })
-          },
-        },
-        duration: Infinity,
-      })
+    // Register controllerchange listener globally on mount to handle updates in any tab
+    let refreshing = false
+    const handleControllerChange = () => {
+      if (refreshing) return
+      refreshing = true
+      window.location.reload()
+    }
+    navigator.serviceWorker.addEventListener("controllerchange", handleControllerChange)
+
+    function showUpdateToast(reg: ServiceWorkerRegistration) {
+      setUpdateRegistration(reg)
     }
 
     function onStateChange(reg: ServiceWorkerRegistration) {
@@ -116,6 +111,10 @@ export function App() {
     }
 
     navigator.serviceWorker.ready.then(setupUpdateListener)
+
+    return () => {
+      navigator.serviceWorker.removeEventListener("controllerchange", handleControllerChange)
+    }
   }, [])
 
   const studentCgpa = profile.cgpa
@@ -315,6 +314,33 @@ export function App() {
 
       <DashboardHeader />
 
+      {updateRegistration && (
+        <div className="relative overflow-hidden rounded-xl border border-indigo-500/20 bg-gradient-to-r from-indigo-500/10 via-purple-500/10 to-indigo-500/5 dark:from-indigo-400/10 dark:via-purple-400/5 dark:to-indigo-400/2 p-4 mb-6 shadow-md backdrop-blur-md transition-all duration-300">
+          <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-indigo-500/10 blur-2xl pointer-events-none" />
+          <div className="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 animate-pulse">
+                <RefreshCw className="size-4 animate-spin [animation-duration:10s]" />
+              </div>
+              <div className="flex flex-col">
+                <span className="font-heading font-bold text-xs tracking-wider text-indigo-600 dark:text-indigo-400 uppercase">System Update</span>
+                <span className="text-xs text-muted-foreground font-medium mt-0.5">A new version of the placement portal is ready. Reload to apply.</span>
+              </div>
+            </div>
+            
+            <button
+              onClick={() => {
+                const waitingWorker = updateRegistration.waiting || updateRegistration.installing || updateRegistration.active
+                waitingWorker?.postMessage({ type: "SKIP_WAITING" })
+              }}
+              className="w-full sm:w-auto px-4 py-2 bg-indigo-600 hover:bg-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white rounded-lg font-semibold text-xs transition-all shadow-sm hover:shadow-indigo-500/25 active:scale-95 cursor-pointer shrink-0 hover:scale-[1.02] flex items-center justify-center gap-1.5"
+            >
+              <span>Refresh & Update</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       <PwaInstallBanner />
 
       <div className="flex-1">
@@ -397,8 +423,8 @@ export function App() {
       </div>
 
       <footer className="mt-auto border-t border-border/40 pt-3 pb-1 text-center sm:pt-6 sm:pb-4">
-        <p className="font-mono text-[9px] text-muted-foreground sm:text-[10px]">
-          Created by Amit Krishna · v{import.meta.env.VITE_VERSION}
+        <p className="font-mono text-[9px] text-muted-foreground sm:text-[10px] select-none">
+          <DiaTextReveal text={`Created by Amit Krishna · v${import.meta.env.VITE_VERSION}`} repeat={false} />
         </p>
       </footer>
     </div>
