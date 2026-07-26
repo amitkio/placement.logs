@@ -384,7 +384,7 @@ export function OpportunityCard({
                 {op.type === "Internship" && op.ppo_ctc && op.ppo_ctc.max > 0 ? (
                   <span>{formatCompDetailed(op.ppo_ctc, "PPO CTC")}</span>
                 ) : op.type === "Internship" ? (
-                  <span className="text-muted-foreground/60 line-through">No PPO</span>
+                  <span className="text-muted-foreground/60">PPO not mentioned</span>
                 ) : null}
               </div>
             </div>

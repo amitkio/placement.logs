@@ -1,12 +1,18 @@
 import { useEffect, useState } from "react"
 
+let hasEntered = false
+
 export function PwaLoader() {
-  const [visible, setVisible] = useState(false)
+  const [visible, setVisible] = useState(hasEntered)
 
   useEffect(() => {
-    const timer = setTimeout(() => setVisible(true), 40)
+    if (visible) return
+    const timer = setTimeout(() => {
+      hasEntered = true
+      setVisible(true)
+    }, 40)
     return () => clearTimeout(timer)
-  }, [])
+  }, [visible])
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background">

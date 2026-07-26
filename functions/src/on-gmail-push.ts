@@ -137,12 +137,15 @@ async function processThread(threadId: string, messageId: string, pendingLabelId
     return
   }
 
-  // Pass HTML directly if available so Gemini reads raw HTML tables and formatting natively
-  const emailText = htmlBody ?? plainBody ?? ""
-
   // Layer 1: match by threadId in Firestore
   let matchedPlacement = await findPlacementByThreadId(threadId)
   let isUpdate = !!matchedPlacement
+
+  // Give Gemini the thread subject history for concise follow-up emails where
+  // the company appears only in an earlier subject line. This is prompt-only
+  // context and is never persisted.
+  const subjects = Array.from(new Set(messages.map(getMessageSubject).filter(Boolean)))
+  const emailText = `${subjects.length ? `THREAD SUBJECT HISTORY:\n${subjects.join("\n")}\n\n` : ""}LATEST MESSAGE:\n${htmlBody ?? plainBody ?? ""}`
 
   // Load active placements for Gemini context
   const activePlacements = await getActivePlacements()
@@ -156,15 +159,18 @@ async function processThread(threadId: string, messageId: string, pendingLabelId
     activePlacements.map(p => ({ id: p.id!, company: p.company, role: p.role })),
     emailText,
     candidateUrls,
+    matchedPlacement ? { id: matchedPlacement.id!, company: matchedPlacement.company, role: matchedPlacement.role } : undefined,
   )
   logger.debug("Gemini email parsing complete.", { isOpportunity: geminiResult.is_opportunity, isUpdate: geminiResult.is_update })
 
     // Skip non-placement emails
-    if (geminiResult.is_opportunity === false) {
+    if (geminiResult.is_opportunity === false && !isUpdate) {
       await ledgerRef.set({
         processedAt: FieldValue.serverTimestamp(),
         status: "done",
-      })
+        outcome: "not_opportunity",
+        geminiResult,
+      }, { merge: true })
       await swapLabels(threadId, PENDING_LABEL_ID, PROCESSED_LABEL_NAME)
       logger.info("Thread processed: Email is not an opportunity. Skipping.", { threadId })
       return
@@ -273,7 +279,7 @@ async function processThread(threadId: string, messageId: string, pendingLabelId
     }
 
     // Use threadId as the document ID for deterministic writes
-    await firestore.doc(`placements/${threadId}`).set(newPlacement, { merge: true })
+    await firestore.doc(`placements/${threadId}`).set({ ...newPlacement, revision: 0 }, { merge: true })
 
     // Eager application docs for all allowed users
     try {
@@ -304,7 +310,10 @@ async function processThread(threadId: string, messageId: string, pendingLabelId
     await ledgerRef.set({
       processedAt: FieldValue.serverTimestamp(),
       status: "done",
-    })
+      outcome: isUpdate ? "placement_updated" : "placement_created",
+      placementId: isUpdate && matchedPlacement ? matchedPlacement.id : threadId,
+      geminiResult,
+    }, { merge: true })
 
     // Swap labels
     await swapLabels(threadId, PENDING_LABEL_NAME, PROCESSED_LABEL_NAME)
@@ -351,6 +360,11 @@ function extractHtmlBody(message: any): string | null {
   return extractMimePart(message?.payload, "text/html")?.body?.data
     ? Buffer.from(extractMimePart(message.payload, "text/html").body.data, "base64").toString("utf-8")
     : null
+}
+
+function getMessageSubject(message: any): string {
+  const subject = message?.payload?.headers?.find((header: any) => String(header?.name).toLowerCase() === "subject")?.value
+  return typeof subject === "string" ? subject.trim() : ""
 }
 
 function extractMimePart(payload: any, mimeType: string): any {

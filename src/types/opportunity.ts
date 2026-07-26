@@ -21,10 +21,13 @@ export interface FirestorePlacement {
   form_urls: Array<{ label: string; url: string }>
   deadline: string
   notes: string
-  status: "Active" | "Expired"
+  status: "Active" | "Expired" | "Archived"
   threadId: string
   timestamp: { seconds: number; nanoseconds: number }
   updates: Array<{ timestamp: string; note: string }>
+  revision?: number
+  updatedAt?: { seconds: number; nanoseconds: number }
+  updatedBy?: string
 }
 
 export type UserPlacementStatus = "Pending" | "Applied" | "OA" | "Interview" | "HR" | "Offer" | "Rejected" | "Missed" | "Ignored"

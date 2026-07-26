@@ -15,7 +15,7 @@ const geminiResponseSchema = z.object({
   is_update: z.boolean().optional().transform(v => v ?? false),
   matched_placement_id: z.string().optional().transform(v => v ?? ""),
   company: z.string().optional().transform(v => v ?? ""),
-  role: z.string().optional().transform(v => v ?? ""),
+  role: z.string().optional().transform(v => v?.trim() || "Role not specified"),
   type: z.enum(["FTE", "Internship"]).optional().catch("FTE"),
   stipend: compensationSchema,
   ctc: compensationSchema,
@@ -144,7 +144,8 @@ function cleanAndParseJson(rawText: string): any {
 export async function parseEmailWithGemini(
   activePlacements: Array<{ id: string; company: string; role: string }>,
   emailBody: string,
-  candidateUrls: CandidateUrl[]
+  candidateUrls: CandidateUrl[],
+  knownThreadPlacement?: { id: string; company: string; role: string }
 ): Promise<GeminiResult> {
   const apiKey = GEMINI_API_KEY.value()
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${apiKey}`
@@ -178,12 +179,28 @@ export async function parseEmailWithGemini(
     "1. Under the 'branches' field, list only the eligible branches from the allowed list: 'CSE', 'CSBS', 'ME', 'EEE', 'ECE', 'EV', 'EBE'.",
     "2. If the opportunity is open to all branches, use 'ALL'. Do not invent other branch names.",
     "",
+    "## EMPLOYMENT TYPE CLASSIFICATION",
+    "1. Set type to 'Internship' whenever the email says internship or intern. Trainee/apprenticeship wording, a fixed duration, or monthly pay are supporting signals, but inspect the email carefully because they can also occur in fixed-term employment.",
+    "2. Set type to 'FTE' only when the email explicitly describes a full-time, permanent, graduate-engineer, or regular employment role. Do not classify a role as FTE merely because it has a job title or compensation.",
+    "3. If the email explicitly says Intern or Internship anywhere, type MUST be 'Internship', even if the message also uses words such as post, offer, or recruitment drive.",
+    "",
+    "## THREAD UPDATE CONTEXT",
+    "1. If KNOWN THREAD PLACEMENT is supplied below, this email belongs to that placement. Set is_opportunity and is_update to true, even when this individual message contains only a deadline, schedule, shortlist, or other incremental update.",
+    "2. For a known thread update, extract every changed field from the latest message. Do not require the company or role to be repeated in the message; use the supplied placement context only to identify the update.",
+    "",
+    "## ROLE EXTRACTION",
+    "1. The role field is mandatory for every opportunity and must never be an empty string. Read labelled sections such as Post, Position, Role, Designation, or Job Title, including indented Markdown lines and bullet lists below those labels.",
+    "2. When an email lists multiple roles for one drive, preserve every role in role as one concise slash-separated string. Example: 'Full Stack Developer Intern / Machine Learning / Computer Vision Intern'.",
+    "3. Do not move explicit job titles into notes while leaving role empty. Notes are only for supporting information that does not fit another structured field.",
+    "4. If no role is stated anywhere, use 'Role not specified' rather than an empty string.",
+    "",
     "## HARD RULES",
     "1. NO FABRICATION. For every field, if the value is not explicitly present in the email or in the CANDIDATE URLS list, use the schema default.",
     "2. URL HANDLING. For every entry in form_urls, copy the url string verbatim from CANDIDATE URLS. Never invent.",
     "3. OUTPUT FORMAT. Respond with valid JSON object only. No markdown fences. Ensure all quotes within strings are properly escaped.",
     "4. CONCISE NOTES. Keep 'notes' and 'update_notes' concise (under 300 characters). Do NOT dump raw email text or HTML into notes.",
     "",
+    "Known Thread Placement: " + JSON.stringify(knownThreadPlacement ?? null),
     "Active Placements Context: " + JSON.stringify(activeContext),
   ].join("\n")
 
@@ -236,7 +253,7 @@ export async function parseEmailWithGemini(
           update_notes: { type: "STRING" },
         },
         required: [
-          "is_opportunity", "is_update", "matched_placement_id",
+          "is_opportunity", "is_update", "matched_placement_id", "company", "role", "type",
         ],
       },
     },
@@ -261,6 +278,5 @@ export async function parseEmailWithGemini(
   const jsonParsed = cleanAndParseJson(outputText)
   const parsed = validateFormUrls(jsonParsed, candidateUrls, emailBody)
 
-  const result = geminiResponseSchema.parse(parsed)
-  return result as GeminiResult
+  return geminiResponseSchema.parse(parsed) as GeminiResult
 }

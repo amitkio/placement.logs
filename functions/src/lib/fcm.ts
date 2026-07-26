@@ -1,5 +1,4 @@
 import { logger } from "firebase-functions"
-import { FieldValue } from "firebase-admin/firestore"
 import { messaging, firestore } from "./admin"
 import { listAllAllowedUsers } from "./firestore"
 import type { FirestorePlacement } from "./types"
@@ -33,7 +32,10 @@ export async function sendFcmToken(token: string, data: FcmPayload): Promise<Sen
     await messaging.send({ token, data, webpush: { fcmOptions: { link: data.link || "/" } } })
     return { ok: true }
   } catch (err: any) {
-    if (err.code === "messaging/registration-token-not-registered") {
+    if (
+      err.code === "messaging/registration-token-not-registered" ||
+      err.code === "messaging/invalid-registration-token"
+    ) {
       return { ok: false, dead: true }
     }
     return { ok: false, dead: false, err }
@@ -43,10 +45,27 @@ export async function sendFcmToken(token: string, data: FcmPayload): Promise<Sen
 export async function pruneDeadToken(userEmail: string, deadToken: string) {
   const ref = firestore.doc(`users/${userEmail}`)
   try {
-    await ref.update({
-      fcmTokens: FieldValue.arrayRemove(deadToken),
+    await firestore.runTransaction(async (transaction) => {
+      const userSnap = await transaction.get(ref)
+      if (!userSnap.exists) return
+
+      const userData = userSnap.data()
+      const activeTokens = ((userData?.fcmTokens ?? []) as string[])
+        .filter(token => token !== deadToken)
+      const invalidTokens = ((userData?.invalidFcmTokens ?? []) as string[])
+      if (!invalidTokens.includes(deadToken)) invalidTokens.push(deadToken)
+      const deviceTokens = (userData?.fcmTokensByDevice ?? {}) as Record<string, string>
+      const activeDeviceTokens = Object.fromEntries(
+        Object.entries(deviceTokens).filter(([, token]) => token !== deadToken)
+      )
+
+      transaction.set(ref, {
+        fcmTokens: activeTokens,
+        invalidFcmTokens: invalidTokens,
+        fcmTokensByDevice: activeDeviceTokens,
+      }, { merge: true })
     })
-    logger.info("pruned dead token", { userEmail })
+    logger.info("FCM token invalidated and queued for renewal.", { userEmail })
   } catch (err) {
     logger.warn("pruneDeadToken failed", { userEmail, err })
   }
@@ -110,8 +129,9 @@ export async function sendPlacementUpdatePerToken(placement: FirestorePlacement,
     for (const token of tokens) {
       const result = await sendFcmToken(token, data)
       if (!result.ok) {
-        if (result.dead && !seenDead.has(token)) {
-          seenDead.add(token)
+        const deadKey = `${email}\u0000${token}`
+        if (result.dead && !seenDead.has(deadKey)) {
+          seenDead.add(deadKey)
           deadRefs.push({ email, token })
         } else if ('err' in result && result.err) {
           logger.warn("transient FCM error, skipping prune", { email, err: result.err })
@@ -197,8 +217,9 @@ export async function sendDeadlineReminderFcm(
       if (result.ok) {
         totalTokensSuccessful++
       } else {
-        if (result.dead && !seenDead.has(token)) {
-          seenDead.add(token)
+        const deadKey = `${email}\u0000${token}`
+        if (result.dead && !seenDead.has(deadKey)) {
+          seenDead.add(deadKey)
           deadRefs.push({ email, token })
         } else if ('err' in result && result.err) {
           logger.warn("Transient FCM error encountered. Skipping token pruning.", { email, err: result.err })

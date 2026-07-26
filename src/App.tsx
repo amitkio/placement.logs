@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from "react"
+import { lazy, Suspense, useState, useMemo, useEffect, useCallback } from "react"
 import { Toaster, toast } from "sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Briefcase, RefreshCw, ShieldOff } from "lucide-react"
@@ -50,7 +50,7 @@ function checkEligibility(
   return cgpaOk && backlogOk && branchOk
 }
 
-export function App() {
+export function StudentDashboard({ onViewChange }: { onViewChange?: (view: "dashboard" | "admin") => void }) {
   const { user, loading: authLoading, hasAccess, signOut } = useAuth()
   const { placements: rawPlacements, loading: dataLoading, error } = usePlacements(!!(user && hasAccess))
   const { statuses: userStatuses, setStatus } = useUserStatuses()
@@ -344,7 +344,7 @@ export function App() {
     <div className="mx-auto flex min-h-screen max-w-6xl flex-col px-4 pt-8 pb-2 md:px-8 md:pb-4 font-sans">
       <Toaster position="bottom-right" richColors />
 
-      <DashboardHeader />
+      <DashboardHeader onViewChange={onViewChange} />
 
       {updateRegistration && (
         <div className="relative overflow-hidden rounded-2xl border border-black/[0.08] dark:border-white/[0.08] bg-white/75 dark:bg-zinc-900/75 p-4 mb-6 shadow-[0_8px_32px_0_rgba(0,0,0,0.06)] dark:shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] backdrop-blur-md transition-all duration-300">
@@ -462,6 +462,65 @@ export function App() {
     </div>
     </TooltipProvider>
   )
+}
+
+const ADMIN_CHUNK_RETRY_KEY = "placement-admin-chunk-retry"
+const AdminConsole = lazy(async () => {
+  try {
+    const component = await import("@/components/admin-console")
+    sessionStorage.removeItem(ADMIN_CHUNK_RETRY_KEY)
+    return component
+  } catch (error) {
+    if (!sessionStorage.getItem(ADMIN_CHUNK_RETRY_KEY)) {
+      sessionStorage.setItem(ADMIN_CHUNK_RETRY_KEY, "1")
+      const registration = await navigator.serviceWorker?.getRegistration()
+      if (registration?.waiting) {
+        await new Promise<void>((resolve) => {
+          const finish = () => resolve()
+          navigator.serviceWorker.addEventListener("controllerchange", finish, { once: true })
+          window.setTimeout(finish, 1500)
+          registration.waiting?.postMessage({ type: "SKIP_WAITING" })
+        })
+      }
+      window.location.reload()
+      return await new Promise<never>(() => {})
+    }
+    throw error
+  }
+})
+
+export function App() {
+  const { user, loading, hasAccess, isAdmin, signOut } = useAuth()
+  const [activeView, setActiveView] = useState<"dashboard" | "admin">("dashboard")
+
+  useEffect(() => {
+    if (!isAdmin) setActiveView("dashboard")
+  }, [isAdmin])
+
+  if (loading) return <PwaLoader />
+  if (!user) return <LoginForm />
+  if (!hasAccess && !isAdmin) {
+    return (
+      <div className="flex min-h-svh items-center justify-center bg-background p-6">
+        <div className="w-full max-w-sm text-center">
+          <Card className="text-center">
+            <CardHeader><ShieldOff className="mx-auto size-10 text-muted-foreground/50" /><CardTitle>Access Denied</CardTitle></CardHeader>
+            <CardContent className="flex flex-col gap-4"><p className="text-sm text-muted-foreground">Your account is not authorized to access placement.logs.</p><button onClick={() => void signOut()} className="text-sm text-muted-foreground underline">Sign out</button></CardContent>
+          </Card>
+        </div>
+      </div>
+    )
+  }
+
+  if (isAdmin && !hasAccess) {
+    return <Suspense fallback={<PwaLoader />}><AdminConsole hasStudentAccess={false} onViewChange={setActiveView} /></Suspense>
+  }
+
+  if (isAdmin && activeView === "admin") {
+    return <Suspense fallback={<PwaLoader />}><AdminConsole hasStudentAccess={hasAccess} onViewChange={setActiveView} /></Suspense>
+  }
+
+  return <StudentDashboard onViewChange={setActiveView} />
 }
 
 export default App

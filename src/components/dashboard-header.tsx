@@ -1,11 +1,11 @@
-import { LogOut } from "lucide-react"
+import { LogOut, Shield } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/contexts/auth-context"
 import { NotificationCenter } from "@/components/notification-center"
 import { ThemeToggle } from "@/components/theme-toggle"
 
-export function DashboardHeader() {
-  const { user, signOut } = useAuth()
+export function DashboardHeader({ onViewChange }: { onViewChange?: (view: "dashboard" | "admin") => void }) {
+  const { user, signOut, isAdmin } = useAuth()
 
   return (
     <header className="mb-4 flex flex-row items-center justify-between gap-2 border-b border-border/40 pb-4 sm:mb-8 sm:pb-6">
@@ -27,6 +27,13 @@ export function DashboardHeader() {
         )}
 
         <NotificationCenter />
+
+        {isAdmin && onViewChange && (
+          <Button variant="ghost" size="icon-sm" onClick={() => onViewChange("admin")} className="inline-flex text-muted-foreground hover:text-foreground sm:h-8 sm:w-auto sm:border sm:border-input sm:px-3">
+            <Shield data-icon="inline-start" />
+            <span className="sr-only sm:not-sr-only">Admin</span>
+          </Button>
+        )}
 
         <ThemeToggle />
 
