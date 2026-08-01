@@ -173,3 +173,26 @@
   animation-fill-mode: both;
 }
 
+@keyframes c1-gold-shine {
+  0%, 100% {
+    background-position: 150% 0;
+  }
+  50% {
+    background-position: -50% 0;
+  }
+}
+
+.c1-gold {
+  background: linear-gradient(120deg, #a16207 0%, #facc15 42%, #fef3c7 55%, #ca8a04 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: c1-gold-shine 4.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .c1-gold {
+    animation: none;
+  }
+}

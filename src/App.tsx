@@ -30,6 +30,9 @@ import { FiltersBar } from "@/components/filters-bar"
 import { TabNavigation } from "@/components/tab-navigation"
 import { OpportunityCard } from "@/components/opportunity-card"
 
+// Lib
+import { getSortableCompensation, slotRank } from "@/lib/utils"
+
 function checkEligibility(
   eligibility: Opportunity["eligibility"],
   studentCgpa: number,
@@ -135,10 +138,32 @@ export function StudentDashboard({ onViewChange }: { onViewChange?: (view: "dash
   const [searchQuery, setSearchQuery] = useState("")
   const [typeFilter, setTypeFilter] = useState<string>("ALL")
   const [eligibilityFilter, setEligibilityFilter] = useState(false)
+  const [slotFilter, setSlotFilter] = useState<string[]>([])
   const [sortBy, setSortBy] = useState<string>("deadline")
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({})
   const [showMobileFilters, setShowMobileFilters] = useState(false)
   const [activeTab, setActiveTab] = useState<"ALL" | "PENDING" | "IN_PROCESS" | "APPLIED" | "OFFERS" | "MISSED" | "REJECTED" | "IGNORED">("PENDING")
+
+  const availableSlots = useMemo(() => {
+    const set = new Set<string>()
+    let hasUnslotted = false
+    for (const op of opportunities) {
+      if (op.slot && op.slot.trim()) set.add(op.slot)
+      else hasUnslotted = true
+    }
+    return {
+      slots: Array.from(set).sort((a, b) => {
+        const diff = slotRank(a) - slotRank(b)
+        if (diff !== 0) return diff
+        const aHasDigit = /\d/.test(a)
+        const bHasDigit = /\d/.test(b)
+        if (aHasDigit && !bHasDigit) return -1
+        if (!aHasDigit && bHasDigit) return 1
+        return a.localeCompare(b)
+      }),
+      hasUnslotted
+    }
+  }, [opportunities])
 
   // Current time for deadline calculations (updates every 30s)
   const [now, setNow] = useState(() => Date.now())
@@ -168,6 +193,10 @@ export function StudentDashboard({ onViewChange }: { onViewChange?: (view: "dash
           op.role.toLowerCase().includes(searchQuery.toLowerCase())
         const matchType = typeFilter === "ALL" || op.type === typeFilter
         const matchEligibility = !eligibilityFilter || checkEligibility(op.eligibility, studentCgpa, studentBranch, studentBacklogs)
+        const matchSlot =
+          slotFilter.length === 0 ||
+          (slotFilter.includes("__NONE__") && (!op.slot || !op.slot.trim())) ||
+          (!!op.slot && slotFilter.includes(op.slot))
 
         let matchTab = true
         const isExpired = new Date(op.deadline).getTime() <= now
@@ -187,7 +216,7 @@ export function StudentDashboard({ onViewChange }: { onViewChange?: (view: "dash
           matchTab = op.status === "Ignored"
         }
 
-        return matchSearch && matchType && matchEligibility && matchTab
+        return matchSearch && matchType && matchEligibility && matchSlot && matchTab
       })
       .sort((a, b) => {
         if (sortBy === "deadline") {
@@ -198,18 +227,16 @@ export function StudentDashboard({ onViewChange }: { onViewChange?: (view: "dash
           return new Date(a.deadline).getTime() - new Date(b.deadline).getTime()
         }
         if (sortBy === "ctc") {
-          const getComp = (op: Opportunity) => {
-            const primary = op.type === "Internship" ? op.stipend : op.ctc
-            return primary?.max ?? 0
-          }
-          return getComp(b) - getComp(a)
+          const diff = getSortableCompensation(b) - getSortableCompensation(a)
+          if (diff !== 0) return diff
+          return new Date(b.postedDate).getTime() - new Date(a.postedDate).getTime()
         }
         if (sortBy === "posted") {
           return new Date(b.postedDate).getTime() - new Date(a.postedDate).getTime()
         }
         return 0
       })
-  }, [opportunities, searchQuery, typeFilter, eligibilityFilter, sortBy, studentCgpa, studentBranch, studentBacklogs, activeTab, now])
+  }, [opportunities, searchQuery, typeFilter, eligibilityFilter, slotFilter, sortBy, studentCgpa, studentBranch, studentBacklogs, activeTab, now])
 
   // Expand all / Collapse all
   const handleExpandAll = useCallback(() => {
@@ -418,7 +445,10 @@ export function StudentDashboard({ onViewChange }: { onViewChange?: (view: "dash
             onToggleExpandAll={handleToggleExpandAll}
             showMobileFilters={showMobileFilters}
             setShowMobileFilters={setShowMobileFilters}
-            isFilterActive={typeFilter !== "ALL" || eligibilityFilter}
+            isFilterActive={typeFilter !== "ALL" || eligibilityFilter || slotFilter.length > 0}
+            slotFilter={slotFilter}
+            setSlotFilter={setSlotFilter}
+            availableSlots={availableSlots}
           />
 
           <TabNavigation

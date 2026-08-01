@@ -42,6 +42,8 @@ function formatCompDetailed(comp: Compensation | null, label: string): string {
   return `${label}: ${formatted}`
 }
 
+const RECENT_UPDATES_LIMIT = 5
+
 interface OpportunityCardProps {
   op: Opportunity
   studentCgpa: number
@@ -119,6 +121,26 @@ export function OpportunityCard({
   }, [op.eligibility, studentCgpa, studentBranch, studentBacklogs])
   const dlInfo = useMemo(() => computeDeadlineText(op.deadline, now), [op.deadline, now])
   const isOpportunityActive = op.status === "Pending" && !dlInfo.isExpired
+  const slotLabel = op.slot?.trim().toUpperCase() || "—"
+  const hasSlot = slotLabel !== "—"
+
+  const [showAllUpdates, setShowAllUpdates] = useState(false)
+
+  const visibleUpdates = useMemo(() => {
+    if (showAllUpdates || op.updates.length <= RECENT_UPDATES_LIMIT) {
+      return op.updates
+    }
+    return op.updates.slice(-RECENT_UPDATES_LIMIT)
+  }, [op.updates, showAllUpdates])
+
+  const ineligibilityReason = useMemo(() => {
+    if (elInfo.eligible) return ""
+    const reasons: string[] = []
+    if (!elInfo.cgpaOk) reasons.push(`CGPA ${studentCgpa} < ${op.eligibility.cgpa}`)
+    if (!elInfo.branchOk) reasons.push(`Branch (${studentBranch}) not in ${op.eligibility.branches.join(", ")}`)
+    if (!elInfo.backlogOk) reasons.push(`Backlogs ${studentBacklogs} > ${op.eligibility.backlogs}`)
+    return reasons.join(" · ")
+  }, [elInfo.eligible, elInfo.cgpaOk, elInfo.branchOk, elInfo.backlogOk, studentCgpa, studentBranch, studentBacklogs, op.eligibility])
 
   return (
     <div
@@ -127,7 +149,7 @@ export function OpportunityCard({
         "relative overflow-hidden rounded-xl border bg-card transition-all duration-300 select-none cursor-pointer hover:bg-muted/5",
         elInfo.eligible
           ? "border-border hover:border-foreground/30"
-          : "border-destructive/20 opacity-95 hover:opacity-100"
+          : "border-dashed border-destructive/40 opacity-95 hover:opacity-100"
       )}
     >
       {isOpportunityActive && dlInfo.progress > 0 && dlInfo.progress < 100 ? (
@@ -141,39 +163,59 @@ export function OpportunityCard({
       ) : null}
 
       <div className="p-3">
-        <div className="flex flex-row items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0 flex-1">
-            <div className="shrink-0">
-              {elInfo.eligible ? (
-                <Check className="size-3.5 text-emerald-500" aria-hidden="true" />
-              ) : (
-                <X className="size-3.5 text-destructive" aria-hidden="true" />
+        <div className="flex flex-row items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <span
+              aria-label={hasSlot ? `Slot ${slotLabel}` : "No assigned slot"}
+              className={cn(
+                "-ml-2 h-5 w-7 shrink-0 border-r border-border/60 font-mono text-[9px] font-bold leading-none tabular-nums",
+                slotLabel.length === 1 ? "grid place-items-center" : "flex items-center justify-end pr-1",
+                hasSlot
+                  ? "text-foreground"
+                  : "text-muted-foreground/50"
               )}
-            </div>
-            
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className={cn("font-heading font-semibold text-xs text-foreground truncate shrink-0 sm:max-w-none sm:text-sm", isExpanded ? "max-w-none" : "max-w-[55%]")}>{op.company}</span>
-              <span className={cn("font-mono text-[9px] text-muted-foreground min-w-0 flex-1 truncate sm:text-[10px]", isExpanded && "hidden sm:inline-flex")}>{op.role}</span>
-              <Badge 
-                variant={op.type === "FTE" ? "default" : "outline"} 
-                className={cn(
-                  "font-mono text-[8px] font-bold px-1 h-3.5 leading-none shrink-0",
-                  op.type === "Internship" ? "border-indigo-500/30 bg-indigo-500/5 text-indigo-500 dark:text-indigo-400" : "",
-                  isExpanded && "hidden sm:inline"
-                )}
-              >
-                {op.type}
-              </Badge>
-            </div>
-
-            <span className="hidden font-mono text-xs font-bold text-foreground shrink-0 ml-1 sm:text-sm">
-              {op.type === "Internship"
-                ? [formatComp(op.stipend), formatComp(op.ppo_ctc)].filter(Boolean).join(" · ") || "—"
-                : formatComp(op.ctc) || "—"}
+            >
+              <span className={cn(slotLabel.length === 1 ? "translate-x-0" : "-translate-x-1", slotLabel === "C1" && "c1-gold")}>
+                {slotLabel}
+              </span>
             </span>
+            <span className={cn("font-heading font-semibold text-xs text-foreground truncate shrink-0 sm:max-w-none sm:text-sm", isExpanded ? "max-w-none" : "max-w-[55%]")}>
+              {elInfo.eligible ? (
+                op.company
+              ) : (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="cursor-default">{op.company}</span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    Ineligible · {ineligibilityReason}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+            </span>
+            <span className={cn("font-mono text-[9px] text-muted-foreground min-w-0 flex-1 truncate sm:text-[10px]", isExpanded && "hidden sm:inline-flex")}>{op.role}</span>
           </div>
 
-          <div 
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Badge
+              variant={op.type === "FTE" ? "default" : "outline"}
+              className={cn(
+                "font-mono text-[8px] font-bold px-1 h-3.5 leading-none shrink-0",
+                op.type === "Internship" ? "border-indigo-500/30 bg-indigo-500/5 text-indigo-500 dark:text-indigo-400" : "",
+                isExpanded && "hidden sm:inline-flex"
+              )}
+            >
+              {op.type}
+            </Badge>
+          </div>
+
+          <span className="hidden font-mono text-xs font-bold text-foreground shrink-0 ml-1 sm:text-sm">
+            {op.type === "Internship"
+              ? [formatComp(op.stipend), formatComp(op.ppo_ctc)].filter(Boolean).join(" · ") || "—"
+              : formatComp(op.ctc) || "—"}
+          </span>
+
+          <div
             className="hidden sm:flex items-center gap-3 shrink-0"
             onClick={(e) => e.stopPropagation()}
           >
@@ -197,7 +239,7 @@ export function OpportunityCard({
                 if (val) onStatusChange(op.id, val as Opportunity["status"])
               }}
             >
-              <SelectTrigger size="sm" className="h-6 text-[10px] font-mono py-0">
+              <SelectTrigger size="sm" className="h-6 w-[88px] text-[10px] font-mono py-0">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -229,17 +271,17 @@ export function OpportunityCard({
               </a>
             ) : null}
 
-            <ChevronDown 
+            <ChevronDown
               className={cn(
                 "size-3.5 text-muted-foreground/60 shrink-0 transition-transform duration-300",
                 isExpanded ? "rotate-180" : "rotate-0"
-              )} 
-              aria-hidden="true" 
+              )}
+              aria-hidden="true"
             />
 
           </div>
 
-          <div 
+          <div
             className={cn(
               "flex sm:hidden items-center gap-2 shrink-0 transition-all duration-300",
               isExpanded ? "opacity-0 pointer-events-none scale-95" : "opacity-100 scale-100"
@@ -255,7 +297,7 @@ export function OpportunityCard({
             ) : null}
 
             <span className="sr-only">Status: {op.status}</span>
-            <div 
+            <div
               className={cn("size-2 rounded-full shrink-0", getStatusColorClass(op.status))}
               aria-hidden="true"
             />
@@ -264,7 +306,7 @@ export function OpportunityCard({
           </div>
 
           {isExpanded && (
-            <div 
+            <div
               className="flex sm:hidden items-center gap-3 shrink-0"
               onClick={(e) => e.stopPropagation()}
             >
@@ -399,9 +441,16 @@ export function OpportunityCard({
 
           {op.updates.length > 0 && (
             <div className="rounded-lg bg-muted/20 border border-border/30 p-2.5 font-mono">
-              <span className="text-[9px] text-muted-foreground uppercase tracking-wider">Updates</span>
+              <span className="text-[9px] text-muted-foreground uppercase tracking-wider">
+                Updates
+                {op.updates.length > RECENT_UPDATES_LIMIT && !showAllUpdates && (
+                  <span className="ml-1 normal-case text-muted-foreground/70">
+                    (showing {RECENT_UPDATES_LIMIT} of {op.updates.length})
+                  </span>
+                )}
+              </span>
               <div className="mt-1.5 flex flex-col gap-1.5">
-                {op.updates.map((update, i) => (
+                {visibleUpdates.map((update, i) => (
                   <div key={i} className="text-[10px] text-foreground leading-relaxed">
                     <span className="text-muted-foreground">
                       {new Date(update.timestamp).toLocaleDateString(undefined, { month: "short", day: "numeric" })}:
@@ -410,6 +459,27 @@ export function OpportunityCard({
                   </div>
                 ))}
               </div>
+              {op.updates.length > RECENT_UPDATES_LIMIT && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowAllUpdates(v => !v)}
+                  aria-expanded={showAllUpdates}
+                  className="mt-1.5 h-6 px-1.5 font-mono text-[10px] text-muted-foreground hover:text-foreground"
+                >
+                  {showAllUpdates ? (
+                    <>
+                      <ChevronUp className="size-3" aria-hidden="true" />
+                      <span>Show less</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="size-3" aria-hidden="true" />
+                      <span>Show all {op.updates.length} updates</span>
+                    </>
+                  )}
+                </Button>
+              )}
             </div>
           )}
 

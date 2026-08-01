@@ -1,4 +1,4 @@
-import { Search, SlidersHorizontal, ChevronsDown, ChevronsUp, ArrowUpDown } from "lucide-react"
+import { Search, SlidersHorizontal, ChevronsDown, ChevronsUp, ArrowUpDown, Check } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -9,6 +9,7 @@ import {
   SelectItem,
   SelectGroup
 } from "@/components/ui/select"
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 
 interface FiltersBarProps {
@@ -18,6 +19,9 @@ interface FiltersBarProps {
   setTypeFilter: (val: string) => void
   eligibilityFilter: boolean
   setEligibilityFilter: (val: boolean) => void
+  slotFilter: string[]
+  setSlotFilter: (updater: string[] | ((prev: string[]) => string[])) => void
+  availableSlots: { slots: string[]; hasUnslotted: boolean }
   sortBy: string
   setSortBy: (val: string) => void
   expandAll: boolean
@@ -34,6 +38,9 @@ export function FiltersBar({
   setTypeFilter,
   eligibilityFilter,
   setEligibilityFilter,
+  slotFilter,
+  setSlotFilter,
+  availableSlots,
   sortBy,
   setSortBy,
   expandAll,
@@ -42,6 +49,11 @@ export function FiltersBar({
   setShowMobileFilters,
   isFilterActive
 }: FiltersBarProps) {
+  const toggleSlot = (slot: string) => {
+    setSlotFilter(prev =>
+      prev.includes(slot) ? prev.filter(s => s !== slot) : [...prev, slot]
+    )
+  }
   return (
     <div className="flex flex-col gap-2">
       <div className="relative flex-1">
@@ -112,6 +124,69 @@ export function FiltersBar({
             </SelectGroup>
           </SelectContent>
         </Select>
+
+        <Popover>
+          <PopoverTrigger
+            render={(props) => (
+              <Button
+                {...props}
+                variant={slotFilter.length > 0 ? "secondary" : "outline"}
+                size="sm"
+                className="h-9 gap-1.5 font-mono text-xs flex-1 sm:flex-initial"
+              >
+                <span>Slot</span>
+                {slotFilter.length > 0 && (
+                  <span className="text-muted-foreground">· {slotFilter.length}</span>
+                )}
+              </Button>
+            )}
+          />
+          <PopoverContent align="start" className="w-48 p-1.5">
+            <div className="flex flex-col gap-0.5">
+              {availableSlots.hasUnslotted && (
+                <button
+                  type="button"
+                  onClick={() => toggleSlot("__NONE__")}
+                  className={cn(
+                    "flex items-center justify-between rounded-md px-2 py-1.5 text-left text-xs font-mono transition-colors",
+                    slotFilter.includes("__NONE__")
+                      ? "bg-foreground text-background"
+                      : "text-foreground hover:bg-muted"
+                  )}
+                >
+                  <span>None</span>
+                  {slotFilter.includes("__NONE__") && <Check className="size-3" aria-hidden="true" />}
+                </button>
+              )}
+              {availableSlots.slots.map(slot => (
+                <button
+                  key={slot}
+                  type="button"
+                  onClick={() => toggleSlot(slot)}
+                  className={cn(
+                    "flex items-center justify-between rounded-md px-2 py-1.5 text-left text-xs font-mono transition-colors",
+                    slotFilter.includes(slot)
+                      ? "bg-foreground text-background"
+                      : "text-foreground hover:bg-muted"
+                  )}
+                >
+                  <span>{slot}</span>
+                  {slotFilter.includes(slot) && <Check className="size-3" aria-hidden="true" />}
+                </button>
+              ))}
+              {slotFilter.length > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSlotFilter([])}
+                  className="mt-1 h-7 text-[10px] font-mono"
+                >
+                  Clear
+                </Button>
+              )}
+            </div>
+          </PopoverContent>
+        </Popover>
 
         <Select value={sortBy} onValueChange={(val) => setSortBy(val ?? "deadline")}>
           <SelectTrigger className="h-9 text-xs font-mono flex-1 sm:flex-initial gap-1.5">

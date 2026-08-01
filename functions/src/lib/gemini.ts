@@ -148,7 +148,7 @@ export async function parseEmailWithGemini(
   knownThreadPlacement?: { id: string; company: string; role: string }
 ): Promise<GeminiResult> {
   const apiKey = GEMINI_API_KEY.value()
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=${apiKey}`
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`
 
   const activeContext = activePlacements.map(p => ({ id: p.id, company: p.company, role: p.role }))
 
