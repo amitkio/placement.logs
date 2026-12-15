@@ -1,10 +1,11 @@
-import { LogOut, Shield } from "lucide-react"
+import { BarChart3, LogOut, Shield } from "lucide-react"
+import type { AppView } from "@/types/view"
 import { Button } from "@/components/ui/button"
 import { useAuth } from "@/contexts/auth-context"
 import { NotificationCenter } from "@/components/notification-center"
 import { ThemeToggle } from "@/components/theme-toggle"
 
-export function DashboardHeader({ onViewChange }: { onViewChange?: (view: "dashboard" | "admin") => void }) {
+export function DashboardHeader({ onViewChange }: { onViewChange?: (view: AppView) => void }) {
   const { user, signOut, isAdmin } = useAuth()
 
   return (
@@ -27,6 +28,13 @@ export function DashboardHeader({ onViewChange }: { onViewChange?: (view: "dashb
         )}
 
         <NotificationCenter />
+
+        {onViewChange && (
+          <Button variant="ghost" size="icon-sm" onClick={() => onViewChange("stats")} className="inline-flex text-muted-foreground hover:text-foreground sm:h-8 sm:w-auto sm:border sm:border-input sm:px-3">
+            <BarChart3 data-icon="inline-start" />
+            <span className="sr-only sm:not-sr-only">Stats</span>
+          </Button>
+        )}
 
         {isAdmin && onViewChange && (
           <Button variant="ghost" size="icon-sm" onClick={() => onViewChange("admin")} className="inline-flex text-muted-foreground hover:text-foreground sm:h-8 sm:w-auto sm:border sm:border-input sm:px-3">

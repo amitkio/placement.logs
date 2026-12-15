@@ -7,6 +7,7 @@ import { LoginForm } from "@/components/login-form"
 
 // Types
 import type { Opportunity, UserPlacementStatus } from "@/types/opportunity"
+import type { AppView } from "@/types/view"
 
 // Hooks
 import { usePlacements } from "@/hooks/use-placements"
@@ -53,7 +54,7 @@ function checkEligibility(
   return cgpaOk && backlogOk && branchOk
 }
 
-export function StudentDashboard({ onViewChange }: { onViewChange?: (view: "dashboard" | "admin") => void }) {
+export function StudentDashboard({ onViewChange }: { onViewChange?: (view: AppView) => void }) {
   const { user, loading: authLoading, hasAccess, signOut } = useAuth()
   const { placements: rawPlacements, loading: dataLoading, error } = usePlacements(!!(user && hasAccess))
   const { statuses: userStatuses, setStatus } = useUserStatuses()
@@ -519,12 +520,29 @@ const AdminConsole = lazy(async () => {
   }
 })
 
+const StatsPage = lazy(() => import("@/components/stats-page").then(m => ({ default: m.StatsPage })))
+
+const viewFromPath = (): AppView => (/^\/stats\/?$/.test(window.location.pathname) ? "stats" : "dashboard")
+
 export function App() {
   const { user, loading, hasAccess, isAdmin, signOut } = useAuth()
-  const [activeView, setActiveView] = useState<"dashboard" | "admin">("dashboard")
+  const [activeView, setView] = useState<AppView>(viewFromPath)
+
+  // Only /stats has its own URL; dashboard and admin both live at /
+  const setActiveView = useCallback((view: AppView) => {
+    const path = view === "stats" ? "/stats" : "/"
+    if (window.location.pathname !== path) window.history.pushState(null, "", path)
+    setView(view)
+  }, [])
 
   useEffect(() => {
-    if (!isAdmin) setActiveView("dashboard")
+    const handlePopState = () => setView(viewFromPath())
+    window.addEventListener("popstate", handlePopState)
+    return () => window.removeEventListener("popstate", handlePopState)
+  }, [])
+
+  useEffect(() => {
+    if (!isAdmin) setView(view => (view === "admin" ? "dashboard" : view))
   }, [isAdmin])
 
   if (loading) return <PwaLoader />
@@ -540,6 +558,10 @@ export function App() {
         </div>
       </div>
     )
+  }
+
+  if (activeView === "stats") {
+    return <Suspense fallback={<PwaLoader />}><StatsPage onBack={() => setActiveView("dashboard")} /></Suspense>
   }
 
   if (isAdmin && !hasAccess) {
